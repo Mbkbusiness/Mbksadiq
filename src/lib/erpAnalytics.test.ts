@@ -1,14 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createInitialDemoWorkspace } from './demoWorkspace';
+import { applyDemoJournal, createInitialDemoWorkspace } from './demoWorkspace';
 import {
   computeBalanceSheet,
   computeCashFlowStatement,
   computeDailyOverview,
   computeFinancialOverview,
+  computeGeneralLedger,
+  computeTrialBalance,
   reconcileBankStatements,
 } from './erpAnalytics';
-import { ALL_30_REPORTS, buildReportData, convertReportToCsv } from './erpReports';
+import {
+  ALL_30_REPORTS,
+  EXTENDED_FINANCIAL_REPORTS,
+  buildReportData,
+  convertReportToCsv,
+} from './erpReports';
 import { buildWorkspaceNotifications } from './notifications';
 
 test('computeFinancialOverview enforces Available Money rule (Cash+Bank+POS+Savings only)', () => {
@@ -86,4 +93,32 @@ test('reconcileBankStatements counts matched, unmatched, and duplicate rows', ()
   );
   assert.equal(res.matched, 1);
   assert.equal(res.duplicates, 1);
+});
+
+test('computeTrialBalance and computeGeneralLedger accurately verify DR===CR and running balances', () => {
+  const ws0 = createInitialDemoWorkspace();
+  const cash = ws0.accounts.find((a) => a.accountSubtype === 'cash')!;
+  const bank = ws0.accounts.find((a) => a.accountSubtype === 'bank')!;
+  const ws1 = applyDemoJournal(ws0, {
+    branchId: ws0.branches[0].id,
+    entryDate: '2026-12-04',
+    description: 'Deposit Cash to Bank',
+    lines: [
+      { accountId: bank.id, description: 'Inflow', debit: 25000, credit: 0 },
+      { accountId: cash.id, description: 'Outflow', debit: 0, credit: 25000 },
+    ],
+  });
+
+  const tb = computeTrialBalance(ws1);
+  assert.equal(tb.balanced, true);
+  assert.equal(tb.totalDebit, tb.totalCredit);
+
+  const glCash = computeGeneralLedger(ws1, cash.id)[0];
+  assert.equal(glCash.closingBalance, Number(ws1.accounts.find((a) => a.id === cash.id)?.currentBalance));
+  assert.ok(glCash.entries.length >= 1);
+
+  for (const rep of EXTENDED_FINANCIAL_REPORTS) {
+    const table = buildReportData(rep.id, ws1, '', '', 'all');
+    assert.ok(table.columns.length >= 2);
+  }
 });

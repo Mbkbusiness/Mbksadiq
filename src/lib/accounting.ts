@@ -242,3 +242,112 @@ export function buildPurchaseJournalLines(params: PurchaseAccountingParams): Jou
 export function computeClosingVariance(expectedCash: number, actualCashCounted: number): number {
   return roundMoney(actualCashCounted - expectedCash);
 }
+
+export interface DepreciationScheduleResult {
+  depreciableBase: number;
+  annualDepreciation: number;
+  monthlyDepreciation: number;
+}
+
+export function calculateStraightLineDepreciation(
+  purchaseCost: number,
+  salvageValue: number,
+  usefulLifeYears: number
+): DepreciationScheduleResult {
+  const cost = Math.max(0, roundMoney(purchaseCost));
+  const salvage = Math.min(cost, Math.max(0, roundMoney(salvageValue)));
+  const years = Math.max(0.25, Number(usefulLifeYears) || 1);
+  const depreciableBase = roundMoney(cost - salvage);
+  const annualDepreciation = roundMoney(depreciableBase / years);
+  const monthlyDepreciation = roundMoney(annualDepreciation / 12);
+  return { depreciableBase, annualDepreciation, monthlyDepreciation };
+}
+
+export interface PayrollBreakdownResult {
+  grossSalary: number;
+  employeePension: number;
+  employerPension: number;
+  totalPension: number;
+  payeAmount: number;
+  netSalary: number;
+  totalEmployerCost: number;
+}
+
+export function calculatePayrollBreakdown(params: {
+  grossSalary: number;
+  employeePensionRate: number;
+  employerPensionRate: number;
+  payeRate?: number;
+  payeAmountOverride?: number;
+}): PayrollBreakdownResult {
+  const grossSalary = Math.max(0, roundMoney(params.grossSalary));
+  const empRate = Math.max(0, Number(params.employeePensionRate) || 0);
+  const erRate = Math.max(0, Number(params.employerPensionRate) || 0);
+  const employeePension = roundMoney(grossSalary * (empRate / 100));
+  const employerPension = roundMoney(grossSalary * (erRate / 100));
+  const totalPension = roundMoney(employeePension + employerPension);
+
+  const payeAmount =
+    params.payeAmountOverride !== undefined && Number.isFinite(params.payeAmountOverride)
+      ? Math.max(0, Math.min(roundMoney(grossSalary - employeePension), roundMoney(params.payeAmountOverride)))
+      : roundMoney(grossSalary * (Math.max(0, Number(params.payeRate) || 0) / 100));
+
+  const netSalary = Math.max(0, roundMoney(grossSalary - employeePension - payeAmount));
+  const totalEmployerCost = roundMoney(grossSalary + employerPension);
+
+  return {
+    grossSalary,
+    employeePension,
+    employerPension,
+    totalPension,
+    payeAmount,
+    netSalary,
+    totalEmployerCost,
+  };
+}
+
+export function buildPayrollJournalLines(params: {
+  payrollExpenseAccountId: string;
+  paymentAccountId: string;
+  payePayableAccountId: string;
+  pensionPayableAccountId: string;
+  staffName: string;
+  payPeriod: string;
+  breakdown: PayrollBreakdownResult;
+}): JournalLineInput[] {
+  const { breakdown } = params;
+  const lines: JournalLineInput[] = [];
+  if (breakdown.totalEmployerCost > 0) {
+    lines.push({
+      accountId: params.payrollExpenseAccountId,
+      description: `Payroll Gross + Employer Pension (${params.staffName} · ${params.payPeriod})`,
+      debit: breakdown.totalEmployerCost,
+      credit: 0,
+    });
+  }
+  if (breakdown.netSalary > 0) {
+    lines.push({
+      accountId: params.paymentAccountId,
+      description: `Net salary paid to ${params.staffName}`,
+      debit: 0,
+      credit: breakdown.netSalary,
+    });
+  }
+  if (breakdown.payeAmount > 0) {
+    lines.push({
+      accountId: params.payePayableAccountId,
+      description: `PAYE tax withheld (${params.staffName})`,
+      debit: 0,
+      credit: breakdown.payeAmount,
+    });
+  }
+  if (breakdown.totalPension > 0) {
+    lines.push({
+      accountId: params.pensionPayableAccountId,
+      description: `Employee + Employer pension payable (${params.staffName})`,
+      debit: 0,
+      credit: breakdown.totalPension,
+    });
+  }
+  return lines;
+}

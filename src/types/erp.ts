@@ -131,6 +131,7 @@ export interface TransactionRecord {
   amount: string;
   description: string;
   sourceModule?: string | null;
+  staffName?: string | null;
   status: string;
 }
 
@@ -342,6 +343,9 @@ export interface ExpenseRecord {
   paymentChannel: string;
   expenseDate: string;
   vendorName?: string | null;
+  paidBy?: string | null;
+  receiptRef?: string | null;
+  renewalDate?: string | null;
 }
 
 export interface DailyClosingRecord {
@@ -430,6 +434,110 @@ export interface AuditLogRecord {
   createdAt: string;
 }
 
+export interface BusinessInvestmentRecord {
+  id: string;
+  branchId: string;
+  title: string;
+  counterParty?: string | null;
+  currencyCode: string;
+  capitalAmount: string;
+  profitAmount: string;
+  lossAmount: string;
+  withdrawnAmount: string;
+  currentBalance: string;
+  status: 'active' | 'closed';
+  notes?: string | null;
+  createdAt: string;
+}
+
+export interface BusinessInvestmentTxnRecord {
+  id: string;
+  investmentId: string;
+  branchId: string;
+  referenceNo: string;
+  txnType: 'deposit' | 'withdrawal' | 'profit' | 'loss';
+  amount: string;
+  accountId?: string | null;
+  txnDate: string;
+  staffName?: string | null;
+  notes?: string | null;
+}
+
+export interface FxConversionRecord {
+  id: string;
+  branchId: string;
+  referenceNo: string;
+  direction: 'ngn_to_fx' | 'fx_to_ngn';
+  foreignCurrency: string;
+  foreignAmount: string;
+  exchangeRate: string;
+  nairaAmount: string;
+  feeAmount: string;
+  sourceAccountId: string;
+  destinationAccountId: string;
+  feeAccountId?: string | null;
+  conversionDate: string;
+  staffName?: string | null;
+  notes?: string | null;
+}
+
+export interface FixedAssetRecord {
+  id: string;
+  branchId: string;
+  assetCode: string;
+  name: string;
+  category?: string | null;
+  purchaseCost: string;
+  salvageValue: string;
+  usefulLifeYears: string;
+  annualDepreciation: string;
+  monthlyDepreciation: string;
+  accumulatedDepreciation: string;
+  currentBookValue: string;
+  purchaseDate: string;
+  lastDepreciatedDate?: string | null;
+  paymentAccountId?: string | null;
+  status: 'active' | 'fully_depreciated' | 'disposed';
+}
+
+export interface PayrollRunRecord {
+  id: string;
+  branchId: string;
+  referenceNo: string;
+  staffId?: string | null;
+  staffName: string;
+  payPeriod: string;
+  grossSalary: string;
+  employeePensionRate: string;
+  employerPensionRate: string;
+  employeePension: string;
+  employerPension: string;
+  totalPension: string;
+  payeRate: string;
+  payeAmount: string;
+  netSalary: string;
+  paymentChannel: 'bank_transfer' | 'cash';
+  payDate: string;
+  pensionStatus: 'pending' | 'remitted';
+  payeStatus: 'pending' | 'remitted';
+  remittedAt?: string | null;
+}
+
+export interface BusinessLoanRecord {
+  id: string;
+  branchId: string;
+  referenceNo: string;
+  lenderName: string;
+  principalAmount: string;
+  repaidAmount: string;
+  balanceDue: string;
+  accountId: string;
+  loanDate: string;
+  dueDate?: string | null;
+  status: 'open' | 'settled';
+  notes?: string | null;
+}
+
 export interface WorkspacePayload {
   me: {
     profile: StaffProfile;
@@ -470,4 +578,10 @@ export interface WorkspacePayload {
   bankStatements: BankStatementRecord[];
   bankReconciliations: BankReconciliationRecord[];
   auditLogs: AuditLogRecord[];
+  businessInvestments?: BusinessInvestmentRecord[];
+  businessInvestmentTxns?: BusinessInvestmentTxnRecord[];
+  fxConversions?: FxConversionRecord[];
+  fixedAssets?: FixedAssetRecord[];
+  payrollRuns?: PayrollRunRecord[];
+  businessLoans?: BusinessLoanRecord[];
 }

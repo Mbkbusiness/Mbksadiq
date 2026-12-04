@@ -3,7 +3,6 @@ import type { SupabaseClient, User } from '@supabase/supabase-js';
 import {
   BarChart3,
   BookOpen,
-  Building2,
   CreditCard,
   Download,
   LayoutDashboard,
@@ -18,6 +17,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { BrandMark } from './components/BrandMark';
 import { initializeSupabase } from './lib/supabase';
 import {
   adjustSupabaseStockCount,
@@ -31,6 +31,7 @@ import {
   createSupabaseProduct,
   createSupabaseSavingsAccount,
   createSupabaseSupplier,
+  extractExtendedSubledgers,
   fetchSupabaseWorkspace,
   importSupabaseBankStatement,
   paySupabasePayable,
@@ -38,6 +39,7 @@ import {
   recordSupabaseInvestment,
   recordSupabaseMissingBankCharge,
   recordSupabaseShareholder,
+  resolveSupabaseAccountMap,
   rpcCollectReceivable,
   rpcCreatePurchase,
   rpcCreateSale,
@@ -46,6 +48,7 @@ import {
   rpcSavingsTxn,
   rpcSubmitDailyClosing,
   rpcTransferFunds,
+  saveExtendedSubledgers,
   saveSupabaseChargeRule,
   saveSupabaseReconciliation,
   transferSupabaseStock,
@@ -55,15 +58,30 @@ import {
 } from './lib/supabaseService';
 import {
   appendDemoAuditLog,
+  applyDemoCapitalEntry,
   applyDemoClosing,
+  applyDemoCollectReceivable,
+  applyDemoCreateInvestment,
+  applyDemoDepreciateAsset,
+  applyDemoExpense,
+  applyDemoFixedAssetPurchase,
+  applyDemoFxConversion,
+  applyDemoInvestmentTxn,
   applyDemoJournal,
+  applyDemoLoanEntry,
   applyDemoMissingBankCharge,
+  applyDemoPayPayable,
+  applyDemoPayrollRun,
   applyDemoProductUpdate,
   applyDemoPurchase,
+  applyDemoRefund,
+  applyDemoRemitPayrollLiability,
   applyDemoSale,
   applyDemoSaveReconciliation,
-  applyJournalLinesToAccounts,
+  applyDemoSavingsTxn,
+  applyDemoTransfer,
   createInitialDemoWorkspace,
+  normalizeWorkspaceExtended,
 } from './lib/demoWorkspace';
 import { isRtlLanguage, TRANSLATIONS, type AppLanguage } from './lib/i18n';
 import { usePWAInstall } from './hooks/usePWAInstall';
@@ -600,15 +618,67 @@ export default function App() {
     };
   };
 
+  const runExtendedMutation = async (
+    mutator: (ws: WorkspacePayload) => WorkspacePayload,
+    postJournal = true
+  ) => {
+    if (!workspace) return;
+    const prevJeId = workspace.journalEntries[0]?.id;
+    const next = mutator(workspace);
+    setWorkspace(next);
+
+    if (demoMode) return;
+    if (user) {
+      saveExtendedSubledgers(user.id, extractExtendedSubledgers(next));
+    }
+    if (!sbClient || !postJournal) return;
+
+    const newJe = next.journalEntries[0];
+    if (newJe && newJe.id !== prevJeId) {
+      const newLines = next.journalLines.filter((l) => l.journalEntryId === newJe.id);
+      if (newLines.length >= 2) {
+        try {
+          const idMap = await resolveSupabaseAccountMap(sbClient, next.accounts);
+          const mappedLines = newLines.map((l) => ({
+            accountId: idMap.get(l.accountId) || l.accountId,
+            description: l.description || newJe.description,
+            debit: Number(l.debit),
+            credit: Number(l.credit),
+          }));
+          if (mappedLines.every((l) => !l.accountId.startsWith('acc-'))) {
+            await postSupabaseJournal(sbClient, {
+              branchId: newJe.branchId,
+              entryDate: newJe.entryDate,
+              description: newJe.description,
+              lines: mappedLines,
+            });
+            await loadWorkspace();
+          }
+        } catch {
+          // Keep subledger saved locally cleanly if Postgres policy prevents auto-creating system COA rows
+        }
+      }
+    }
+  };
+
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <aside className="w-64 shrink-0 bg-slate-900 text-slate-200 hidden md:flex flex-col justify-between no-print">
-        <div>
-          <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-2.5">
-            <Building2 className="w-5 h-5 text-teal-400 shrink-0" aria-hidden="true" />
-            <span className="font-display text-sm font-bold tracking-tight text-white truncate">
-              {t.appName}
-            </span>
+    <div className="min-h-screen flex bg-[#f3f5f4] dark:bg-[#080d10] text-slate-900 dark:text-slate-100">
+      <aside className="w-[264px] shrink-0 bg-[#0a1416] text-slate-200 hidden md:flex flex-col justify-between border-r border-emerald-950/70 no-print relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-44 bg-gradient-to-b from-emerald-800/20 via-emerald-950/10 to-transparent"
+        />
+        <div className="relative z-10">
+          <div className="px-5 py-4 border-b border-white/10 flex items-center gap-3">
+            <BrandMark className="w-8 h-8 shrink-0" />
+            <div className="min-w-0">
+              <div className="font-display text-sm font-bold tracking-tight text-white truncate">
+                {t.appName}
+              </div>
+              <div className="text-[11px] text-emerald-300/80 truncate">
+                {workspace?.settings?.businessName || t.currency}
+              </div>
+            </div>
           </div>
 
           <nav className="p-3 space-y-1" aria-label="Primary Navigation">
@@ -620,13 +690,22 @@ export default function App() {
                   key={item.key}
                   type="button"
                   onClick={() => setActiveTab(item.key)}
-                  className={`w-full flex items-center gap-3 px-3 py-2 text-xs font-semibold rounded-lg transition-colors text-start whitespace-nowrap cursor-pointer ${
+                  aria-current={active ? 'page' : undefined}
+                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-xs font-semibold rounded-xl transition-all duration-150 text-start whitespace-nowrap cursor-pointer ${
                     active
-                      ? 'bg-teal-700 text-white'
-                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                      ? 'bg-emerald-600/25 text-white ring-1 ring-emerald-400/35 shadow-sm'
+                      : 'text-slate-300/90 hover:bg-white/[0.06] hover:text-white'
                   }`}
                 >
-                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span
+                    className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                      active
+                        ? 'bg-emerald-500 text-slate-950'
+                        : 'bg-white/[0.05] text-emerald-300/85'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
                   <span className="truncate">{item.label}</span>
                 </button>
               );
@@ -634,23 +713,30 @@ export default function App() {
           </nav>
         </div>
 
-        <div className="p-4 border-t border-slate-800 text-xs space-y-2">
-          <div className="font-semibold text-white truncate">
-            {workspace?.me.profile.fullName || user?.email || 'MBKSADIQ'}
-          </div>
-          <div className="text-slate-400 truncate">
-            {demoMode
-              ? t.demoActiveLabel
-              : workspace?.me.role
-              ? language === 'ha'
-                ? workspace.me.role.nameHa
-                : workspace.me.role.nameEn
-              : 'Staff'}
+        <div className="relative z-10 p-3.5 m-3 rounded-xl bg-white/[0.04] border border-white/10 text-xs space-y-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-400/30 text-emerald-200 font-display font-bold flex items-center justify-center shrink-0">
+              {(workspace?.me.profile.fullName || user?.email || 'M').slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0">
+              <div className="font-semibold text-white truncate">
+                {workspace?.me.profile.fullName || user?.email || 'MBKSADIQ'}
+              </div>
+              <div className="text-[11px] text-slate-400 truncate">
+                {demoMode
+                  ? t.demoActiveLabel
+                  : workspace?.me.role
+                  ? language === 'ha'
+                    ? workspace.me.role.nameHa
+                    : workspace.me.role.nameEn
+                  : 'Staff'}
+              </div>
+            </div>
           </div>
           <button
             type="button"
             onClick={handleSignOut}
-            className="mt-2 w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg cursor-pointer"
+            className="w-full inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-slate-200 bg-white/[0.07] hover:bg-white/[0.13] border border-white/10 rounded-lg transition-colors cursor-pointer"
           >
             <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span>{t.signOut}</span>
@@ -659,10 +745,18 @@ export default function App() {
       </aside>
 
       <div className="flex-1 min-w-0 flex flex-col">
-        <header className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 sm:px-6 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 no-print">
-          <div className="text-sm font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-            {navMeta[activeTab].label}
-            {demoMode ? ` · ${t.demoActiveLabel}` : ''}
+        <header className="md:sticky md:top-0 z-20 bg-white/90 dark:bg-[#0d1418]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/90 px-4 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-4 no-print">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <BrandMark className="w-7 h-7 md:hidden shrink-0" />
+            <div className="text-sm font-display font-bold text-slate-900 dark:text-white whitespace-nowrap truncate">
+              {navMeta[activeTab].label}
+              {demoMode ? (
+                <span className="font-sans font-medium text-slate-500 dark:text-slate-400">
+                  {' '}
+                  · {t.demoActiveLabel}
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
@@ -671,7 +765,7 @@ export default function App() {
                 aria-label={t.branchLabel}
                 value={selectedBranchId}
                 onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg max-w-[155px] sm:max-w-none truncate"
+                className="px-2.5 sm:px-3 py-1.5 text-xs font-medium bg-slate-100/80 dark:bg-slate-800/90 border border-slate-200/90 dark:border-slate-700 rounded-lg max-w-[155px] sm:max-w-none truncate text-slate-800 dark:text-slate-100"
               >
                 <option value="all">{t.allBranches}</option>
                 {workspace.branches.map((b) => (
@@ -683,7 +777,7 @@ export default function App() {
             )}
 
             <div
-              className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg"
+              className="flex items-center gap-1 p-1 bg-slate-100/90 dark:bg-slate-800/90 border border-slate-200/70 dark:border-slate-700/70 rounded-lg"
               role="group"
               aria-label={t.languageLabel}
             >
@@ -692,10 +786,10 @@ export default function App() {
                   key={lang}
                   type="button"
                   onClick={() => handleLanguageChange(lang)}
-                  className={`px-2 py-1 text-xs font-semibold rounded cursor-pointer ${
+                  className={`px-2 py-1 text-xs font-semibold rounded-md transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                     language === lang
-                      ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-300'
+                      ? 'bg-white dark:bg-slate-900 text-emerald-800 dark:text-emerald-300 shadow-sm'
+                      : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                   }`}
                 >
                   {lang === 'ha' ? 'Hausa' : lang === 'en' ? 'English' : 'العربية'}
@@ -707,7 +801,7 @@ export default function App() {
               type="button"
               onClick={toggleTheme}
               aria-label={theme === 'dark' ? t.lightMode : t.darkMode}
-              className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer"
+              className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-lg transition-colors cursor-pointer"
             >
               {theme === 'dark' ? (
                 <Sun className="w-3.5 h-3.5" aria-hidden="true" />
@@ -720,7 +814,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={install}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer whitespace-nowrap shadow-sm"
               >
                 <Download className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.installApp}</span>
@@ -732,7 +826,7 @@ export default function App() {
                 type="button"
                 onClick={syncOfflineQueue}
                 disabled={!isOnline || syncingQueue}
-                className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg whitespace-nowrap cursor-pointer"
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-600 hover:bg-amber-700 rounded-lg whitespace-nowrap cursor-pointer shadow-sm"
               >
                 {syncingQueue ? t.syncing : `${t.syncNow} (${offlineQueue.length})`}
               </button>
@@ -742,7 +836,7 @@ export default function App() {
               type="button"
               onClick={loadWorkspace}
               aria-label="Refresh workspace"
-              className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-slate-700 rounded-lg cursor-pointer"
+              className="p-2 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-lg transition-colors cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 ${loadingWorkspace ? 'animate-spin' : ''}`}
@@ -752,10 +846,10 @@ export default function App() {
           </div>
         </header>
 
-        {/* Grid Style Mobile Navigation preserved as requested */}
+        {/* Grid Style Mobile Navigation preserved and polished */}
         <nav
           aria-label="Mobile Grid Navigation"
-          className="md:hidden bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-3 py-3 grid grid-cols-4 gap-2 no-print"
+          className="md:hidden bg-white/95 dark:bg-[#0f161b] border-b border-slate-200/80 dark:border-slate-800 px-3 py-3 grid grid-cols-4 gap-2 no-print"
         >
           {orderedNavItems.map((item) => {
             const Icon = item.icon;
@@ -767,15 +861,15 @@ export default function App() {
                 title={item.label}
                 aria-current={active ? 'page' : undefined}
                 onClick={() => setActiveTab(item.key)}
-                className={`flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 rounded-xl border text-center transition-colors cursor-pointer min-h-[60px] ${
+                className={`flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 rounded-xl border text-center transition-all duration-150 cursor-pointer min-h-[64px] ${
                   active
-                    ? 'bg-teal-700 border-teal-700 text-white'
-                    : 'bg-slate-50 dark:bg-slate-800/70 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                    ? 'bg-emerald-700 border-emerald-700 text-white shadow-sm'
+                    : 'bg-slate-50/90 dark:bg-slate-800/70 border-slate-200/80 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-600/40'
                 }`}
               >
                 <Icon
                   className={`w-5 h-5 shrink-0 ${
-                    active ? 'text-white' : 'text-teal-700 dark:text-teal-400'
+                    active ? 'text-white' : 'text-emerald-700 dark:text-emerald-400'
                   }`}
                   aria-hidden="true"
                 />
@@ -790,7 +884,7 @@ export default function App() {
             type="button"
             title={t.signOut}
             onClick={handleSignOut}
-            className="flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 text-center transition-colors cursor-pointer min-h-[60px]"
+            className="flex flex-col items-center justify-center gap-1.5 px-1.5 py-2.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/90 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 hover:bg-red-50 hover:text-red-700 text-center transition-colors cursor-pointer min-h-[64px]"
           >
             <LogOut className="w-5 h-5 shrink-0 text-slate-500 dark:text-slate-400" aria-hidden="true" />
             <span className="text-[11px] font-semibold leading-tight truncate w-full">
@@ -799,11 +893,11 @@ export default function App() {
           </button>
         </nav>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-7 max-w-[1380px] w-full mx-auto">
           {workspaceError && (
             <div
               role="alert"
-              className="mb-4 p-3 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg"
+              className="mb-4 p-3.5 text-xs text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-xl"
             >
               {workspaceError}
             </div>
@@ -836,73 +930,9 @@ export default function App() {
                   onCompleteSale={handleCompleteSale}
                   onProcessRefund={async (p) => {
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const nowIso = new Date().toISOString();
-                        const refId = `ref-${Date.now().toString(36)}`;
-                        const refNo = `REF-${Date.now().toString(36).toUpperCase()}`;
-                        const accSub =
-                          p.paymentChannel === 'pos'
-                            ? 'pos'
-                            : p.paymentChannel === 'bank_transfer'
-                            ? 'bank'
-                            : 'cash';
-                        const payAcc = prev.accounts.find((a) => a.accountSubtype === accSub);
-                        const revAcc = prev.accounts.find((a) => a.accountSubtype === 'sales_revenue');
-                        const nextAccounts =
-                          payAcc && revAcc
-                            ? applyJournalLinesToAccounts(prev.accounts, [
-                                { accountId: revAcc.id, debit: p.refundAmount, credit: 0 },
-                                { accountId: payAcc.id, debit: 0, credit: p.refundAmount },
-                              ])
-                            : prev.accounts;
-                        return appendDemoAuditLog(
-                          {
-                            ...prev,
-                            accounts: nextAccounts,
-                            sales: prev.sales.map((s) =>
-                              s.id === p.saleId ? { ...s, paymentStatus: 'refunded' } : s
-                            ),
-                            refunds: [
-                              {
-                                id: refId,
-                                branchId: p.branchId,
-                                saleId: p.saleId,
-                                refundNo: refNo,
-                                refundDate: nowIso,
-                                refundAmount: p.refundAmount.toFixed(2),
-                                paymentChannel: p.paymentChannel,
-                                stockCondition: p.stockCondition,
-                                reason: p.reason,
-                                status: 'completed',
-                              },
-                              ...prev.refunds,
-                            ],
-                            transactions: payAcc
-                              ? [
-                                  {
-                                    id: `txn-${Date.now().toString(36)}`,
-                                    branchId: p.branchId,
-                                    accountId: payAcc.id,
-                                    referenceNo: refNo,
-                                    transactionDate: nowIso,
-                                    direction: 'outflow',
-                                    paymentChannel: p.paymentChannel,
-                                    amount: p.refundAmount.toFixed(2),
-                                    description: `Refund ${refNo}`,
-                                    sourceModule: 'refunds',
-                                    status: 'posted',
-                                  },
-                                  ...prev.transactions,
-                                ]
-                              : prev.transactions,
-                          },
-                          'refunds',
-                          'INSERT',
-                          refId,
-                          { refundNo: refNo, saleId: p.saleId, refundAmount: p.refundAmount }
-                        );
-                      });
+                      if (!workspace) return;
+                      const next = applyDemoRefund(workspace, p);
+                      setWorkspace(next);
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1212,38 +1242,8 @@ export default function App() {
                   }}
                   onCollectReceivable={async (p) => {
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const sub =
-                          p.paymentChannel === 'pos'
-                            ? 'pos'
-                            : p.paymentChannel === 'bank_transfer'
-                            ? 'bank'
-                            : 'cash';
-                        const payAcc = prev.accounts.find((a) => a.accountSubtype === sub);
-                        const arAcc = prev.accounts.find((a) => a.accountSubtype === 'receivables');
-                        const nextAccounts =
-                          payAcc && arAcc
-                            ? applyJournalLinesToAccounts(prev.accounts, [
-                                { accountId: payAcc.id, debit: p.amount, credit: 0 },
-                                { accountId: arAcc.id, debit: 0, credit: p.amount },
-                              ])
-                            : prev.accounts;
-                        return {
-                          ...prev,
-                          accounts: nextAccounts,
-                          receivables: prev.receivables.map((r) =>
-                            r.id === p.receivableId
-                              ? {
-                                  ...r,
-                                  collectedAmount: (Number(r.collectedAmount) + p.amount).toFixed(2),
-                                  balanceDue: Math.max(0, Number(r.balanceDue) - p.amount).toFixed(2),
-                                  status: Number(r.balanceDue) - p.amount <= 0 ? 'settled' : 'partial',
-                                }
-                              : r
-                          ),
-                        };
-                      });
+                      if (!workspace) return;
+                      setWorkspace(applyDemoCollectReceivable(workspace, { ...p, branchId: activeBranchId }));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1254,36 +1254,8 @@ export default function App() {
                     const target = workspace.payables.find((x) => x.id === p.payableId);
                     if (!target) return;
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const payAcc = prev.accounts.find(
-                          (a) =>
-                            a.accountSubtype ===
-                            (p.paymentChannel === 'bank_transfer' ? 'bank' : 'cash')
-                        );
-                        const apAcc = prev.accounts.find((a) => a.accountSubtype === 'payables');
-                        const nextAccounts =
-                          payAcc && apAcc
-                            ? applyJournalLinesToAccounts(prev.accounts, [
-                                { accountId: apAcc.id, debit: p.amount, credit: 0 },
-                                { accountId: payAcc.id, debit: 0, credit: p.amount },
-                              ])
-                            : prev.accounts;
-                        return {
-                          ...prev,
-                          accounts: nextAccounts,
-                          payables: prev.payables.map((pay) =>
-                            pay.id === p.payableId
-                              ? {
-                                  ...pay,
-                                  paidAmount: (Number(pay.paidAmount) + p.amount).toFixed(2),
-                                  balanceDue: Math.max(0, Number(pay.balanceDue) - p.amount).toFixed(2),
-                                  status: Number(pay.balanceDue) - p.amount <= 0 ? 'settled' : 'partial',
-                                }
-                              : pay
-                          ),
-                        };
-                      });
+                      if (!workspace) return;
+                      setWorkspace(applyDemoPayPayable(workspace, { ...p, branchId: activeBranchId }));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1376,51 +1348,8 @@ export default function App() {
                   }}
                   onSavingsTxn={async (p) => {
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const savLedger = prev.accounts.find((a) => a.accountSubtype === 'savings');
-                        const nextAccounts = savLedger
-                          ? applyJournalLinesToAccounts(
-                              prev.accounts,
-                              p.txnType === 'deposit'
-                                ? [
-                                    { accountId: savLedger.id, debit: p.amount, credit: 0 },
-                                    { accountId: p.counterAccountId, debit: 0, credit: p.amount },
-                                  ]
-                                : [
-                                    { accountId: p.counterAccountId, debit: p.amount, credit: 0 },
-                                    { accountId: savLedger.id, debit: 0, credit: p.amount },
-                                  ]
-                            )
-                          : prev.accounts;
-                        const nextSav = prev.savingsAccounts.map((sa) =>
-                          sa.id === p.savingsAccountId
-                            ? {
-                                ...sa,
-                                currentBalance: (
-                                  Number(sa.currentBalance) +
-                                  (p.txnType === 'deposit' ? p.amount : -p.amount)
-                                ).toFixed(2),
-                              }
-                            : sa
-                        );
-                        return {
-                          ...prev,
-                          accounts: nextAccounts,
-                          savingsAccounts: nextSav,
-                          savingsTransactions: [
-                            {
-                              id: `stx-${Date.now().toString(36)}`,
-                              savingsAccountId: p.savingsAccountId,
-                              referenceNo: `SAV-${Date.now().toString(36).toUpperCase()}`,
-                              txnType: p.txnType,
-                              amount: p.amount.toFixed(2),
-                              txnDate: new Date().toISOString().slice(0, 10),
-                            },
-                            ...prev.savingsTransactions,
-                          ],
-                        };
-                      });
+                      if (!workspace) return;
+                      setWorkspace(applyDemoSavingsTxn(workspace, p));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1429,29 +1358,8 @@ export default function App() {
                   }}
                   onTransfer={async (p) => {
                     if (demoMode) {
-                      setWorkspace((prev) =>
-                        prev
-                          ? {
-                              ...prev,
-                              accounts: applyJournalLinesToAccounts(prev.accounts, [
-                                { accountId: p.toAccountId, debit: p.amount, credit: 0 },
-                                { accountId: p.fromAccountId, debit: 0, credit: p.amount },
-                              ]),
-                              transfers: [
-                                {
-                                  id: `trf-${Date.now().toString(36)}`,
-                                  referenceNo: `TRF-${Date.now().toString(36).toUpperCase()}`,
-                                  fromAccountId: p.fromAccountId,
-                                  toAccountId: p.toAccountId,
-                                  amount: p.amount.toFixed(2),
-                                  transferChannel: p.transferChannel,
-                                  transferDate: new Date().toISOString(),
-                                },
-                                ...prev.transfers,
-                              ],
-                            }
-                          : prev
-                      );
+                      if (!workspace) return;
+                      setWorkspace(applyDemoTransfer(workspace, p));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1460,44 +1368,8 @@ export default function App() {
                   }}
                   onRecordExpense={async (p) => {
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const expAcc = prev.accounts.find(
-                          (a) => a.accountSubtype === 'operating_expenses'
-                        );
-                        const paySub =
-                          p.paymentChannel === 'pos'
-                            ? 'pos'
-                            : p.paymentChannel === 'bank_transfer'
-                            ? 'bank'
-                            : 'cash';
-                        const payAcc = prev.accounts.find((a) => a.accountSubtype === paySub);
-                        const nextAccounts =
-                          expAcc && payAcc
-                            ? applyJournalLinesToAccounts(prev.accounts, [
-                                { accountId: expAcc.id, debit: p.amount, credit: 0 },
-                                { accountId: payAcc.id, debit: 0, credit: p.amount },
-                              ])
-                            : prev.accounts;
-                        return {
-                          ...prev,
-                          accounts: nextAccounts,
-                          expenses: [
-                            {
-                              id: `exp-${Date.now().toString(36)}`,
-                              branchId: p.branchId,
-                              expenseNo: `EXP-${Date.now().toString(36).toUpperCase()}`,
-                              category: p.category,
-                              title: p.title,
-                              amount: p.amount.toFixed(2),
-                              paymentChannel: p.paymentChannel,
-                              expenseDate: new Date().toISOString().slice(0, 10),
-                              vendorName: p.vendorName || null,
-                            },
-                            ...prev.expenses,
-                          ],
-                        };
-                      });
+                      if (!workspace) return;
+                      setWorkspace(applyDemoExpense(workspace, p));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
@@ -1532,46 +1404,37 @@ export default function App() {
                   }}
                   onRecordInvestment={async (inv) => {
                     if (demoMode) {
-                      setWorkspace((prev) => {
-                        if (!prev) return prev;
-                        const isInflow =
-                          inv.entryType === 'initial_capital' ||
-                          inv.entryType === 'additional_capital';
-                        const nextAccounts = applyJournalLinesToAccounts(
-                          prev.accounts,
-                          isInflow
-                            ? [
-                                { accountId: inv.cashOrBankAccId, debit: inv.amount, credit: 0 },
-                                { accountId: inv.capitalAccId, debit: 0, credit: inv.amount },
-                              ]
-                            : [
-                                { accountId: inv.capitalAccId, debit: inv.amount, credit: 0 },
-                                { accountId: inv.cashOrBankAccId, debit: 0, credit: inv.amount },
-                              ]
-                        );
-                        return {
-                          ...prev,
-                          accounts: nextAccounts,
-                          investments: [
-                            {
-                              id: `invst-${Date.now().toString(36)}`,
-                              branchId: inv.branchId,
-                              shareholderId: inv.shareholderId || null,
-                              referenceNo: `CAP-${Date.now().toString(36).toUpperCase()}`,
-                              entryType: inv.entryType,
-                              amount: inv.amount.toFixed(2),
-                              entryDate: new Date().toISOString().slice(0, 10),
-                              notes: inv.notes || null,
-                            },
-                            ...prev.investments,
-                          ],
-                        };
-                      });
+                      if (!workspace) return;
+                      setWorkspace(applyDemoCapitalEntry(workspace, inv));
                       return;
                     }
                     if (!sbClient) throw new Error('Supabase not initialized');
                     await recordSupabaseInvestment(sbClient, inv);
                     await loadWorkspace();
+                  }}
+                  onCreateBusinessInvestment={async (payload) => {
+                    await runExtendedMutation(
+                      (ws) => applyDemoCreateInvestment(ws, payload),
+                      false
+                    );
+                  }}
+                  onBusinessInvestmentTxn={async (payload) => {
+                    await runExtendedMutation((ws) => applyDemoInvestmentTxn(ws, payload), true);
+                  }}
+                  onRecordFxConversion={async (payload) => {
+                    await runExtendedMutation((ws) => applyDemoFxConversion(ws, payload), true);
+                  }}
+                  onCreateFixedAsset={async (payload) => {
+                    await runExtendedMutation(
+                      (ws) => applyDemoFixedAssetPurchase(ws, payload),
+                      true
+                    );
+                  }}
+                  onDepreciateAsset={async (payload) => {
+                    await runExtendedMutation((ws) => applyDemoDepreciateAsset(ws, payload), true);
+                  }}
+                  onRecordLoanEntry={async (payload) => {
+                    await runExtendedMutation((ws) => applyDemoLoanEntry(ws, payload), true);
                   }}
                 />
               )}
@@ -1854,6 +1717,15 @@ export default function App() {
                     await clockOutSupabaseShift(sbClient, sh);
                     await loadWorkspace();
                   }}
+                  onRunPayroll={async (payload) => {
+                    await runExtendedMutation((ws) => applyDemoPayrollRun(ws, payload), true);
+                  }}
+                  onRemitPayrollLiability={async (payload) => {
+                    await runExtendedMutation(
+                      (ws) => applyDemoRemitPayrollLiability(ws, payload),
+                      true
+                    );
+                  }}
                 />
               )}
 
@@ -1945,7 +1817,11 @@ export default function App() {
                     await loadWorkspace();
                   }}
                   onRestoreBackup={(restored) => {
-                    setWorkspace(restored);
+                    const normalized = normalizeWorkspaceExtended(restored);
+                    setWorkspace(normalized);
+                    if (!demoMode && user) {
+                      saveExtendedSubledgers(user.id, extractExtendedSubledgers(normalized));
+                    }
                   }}
                 />
               )}

@@ -389,7 +389,14 @@ export function PosSalesView({
   const handleRefundSubmit = async () => {
     if (!refundSaleId) return;
     const sale = workspace.sales.find((s) => s.id === refundSaleId);
-    if (!sale) return;
+    if (!sale || sale.paymentStatus === 'refunded') {
+      setError(
+        language === 'ha'
+          ? 'An riga an mayar da wannan cinikin.'
+          : 'This sale has already been refunded.'
+      );
+      return;
+    }
     setError(null);
     try {
       await onProcessRefund({
@@ -418,13 +425,13 @@ export function PosSalesView({
   return (
     <div className="space-y-6">
       {infoMsg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {infoMsg}
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-4">
+        <section className="lg:col-span-7 erp-card rounded-2xl p-5 flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-3">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" aria-hidden="true" />
@@ -457,7 +464,7 @@ export function PosSalesView({
                 onClick={() => setPriceTier('retail')}
                 className={`px-3 py-1 text-xs font-semibold rounded cursor-pointer ${
                   priceTier === 'retail'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    ? 'bg-emerald-700 text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -468,7 +475,7 @@ export function PosSalesView({
                 onClick={() => setPriceTier('wholesale')}
                 className={`px-3 py-1 text-xs font-semibold rounded cursor-pointer ${
                   priceTier === 'wholesale'
-                    ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                    ? 'bg-emerald-700 text-white shadow-sm'
                     : 'text-slate-600 dark:text-slate-300'
                 }`}
               >
@@ -483,7 +490,7 @@ export function PosSalesView({
               onClick={() => setSelectedCat('all')}
               className={`px-3 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
                 selectedCat === 'all'
-                  ? 'bg-teal-700 border-teal-700 text-white'
+                  ? 'bg-emerald-700 border-emerald-700 text-white'
                   : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
               }`}
             >
@@ -496,7 +503,7 @@ export function PosSalesView({
                 onClick={() => setSelectedCat(c.id)}
                 className={`px-3 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
                   selectedCat === c.id
-                    ? 'bg-teal-700 border-teal-700 text-white'
+                    ? 'bg-emerald-700 border-emerald-700 text-white'
                     : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -516,7 +523,7 @@ export function PosSalesView({
               return (
                 <div
                   key={prod.id}
-                  className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center justify-between gap-3 hover:border-teal-600 transition-colors"
+                  className="p-3.5 border border-slate-200 dark:border-slate-800 rounded-lg flex items-center justify-between gap-3 hover:border-emerald-600 transition-colors"
                 >
                   <div className="min-w-0">
                     <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
@@ -525,14 +532,14 @@ export function PosSalesView({
                     <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 font-mono-num">
                       {prod.sku} · {qty} {prod.unit}
                     </div>
-                    <div className="mt-1 font-mono-num text-sm font-bold text-teal-700 dark:text-teal-400">
+                    <div className="mt-1 font-mono-num text-sm font-bold text-emerald-700 dark:text-emerald-400">
                       {formatNaira(displayPrice)}
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => addToCart(prod.id)}
-                    className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 hover:bg-teal-700 dark:hover:bg-teal-600 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 hover:bg-emerald-700 dark:hover:bg-emerald-600 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {t.addToCart}
                   </button>
@@ -542,7 +549,7 @@ export function PosSalesView({
           </div>
         </section>
 
-        <section className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+        <section className="lg:col-span-5 erp-card rounded-2xl p-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-bold text-slate-900 dark:text-white">
@@ -573,7 +580,7 @@ export function PosSalesView({
                     <button
                       type="button"
                       onClick={() => handleResumeCart(h)}
-                      className="inline-flex items-center gap-1 font-semibold text-teal-700 dark:text-teal-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 font-semibold text-emerald-700 dark:text-emerald-300 cursor-pointer"
                     >
                       <PlayCircle className="w-3.5 h-3.5" />
                       <span>{t.resumeSale}</span>
@@ -826,7 +833,7 @@ export function PosSalesView({
               type="button"
               onClick={handleCheckout}
               disabled={submitting || cart.length === 0}
-              className="mt-3 w-full py-2.5 px-4 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
+              className="mt-3 w-full py-2.5 px-4 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg transition-colors cursor-pointer"
             >
               {isOnline ? t.completeSale : t.saveOffline}
             </button>
@@ -835,7 +842,7 @@ export function PosSalesView({
       </div>
 
       {/* Sales History & Refunds / Returns */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <section className="erp-card rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
           <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
             {language === 'ha'
@@ -891,7 +898,17 @@ export function PosSalesView({
                       >
                         <RotateCcw className="w-3 h-3" aria-hidden="true" />
                         <span>
-                          {language === 'ha' ? 'Mayar' : language === 'ar' ? 'استرجاع' : 'Refund'}
+                          {s.paymentStatus === 'refunded'
+                            ? language === 'ha'
+                              ? 'An Mayar'
+                              : language === 'ar'
+                              ? 'تم الاسترجاع'
+                              : 'Refunded'
+                            : language === 'ha'
+                            ? 'Mayar'
+                            : language === 'ar'
+                            ? 'استرجاع'
+                            : 'Refund'}
                         </span>
                       </button>
                     </div>
@@ -909,7 +926,7 @@ export function PosSalesView({
           aria-modal="true"
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md p-5 space-y-4">
+          <div className="erp-card rounded-2xl w-full max-w-md p-5 space-y-4">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {language === 'ha'
                 ? 'Mayar da Ciniki da Dawo da Kaya'
@@ -973,7 +990,7 @@ export function PosSalesView({
           className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4"
         >
           <div
-            className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full p-6 space-y-4 ${
+            className={`erp-card rounded-2xl w-full p-6 space-y-4 ${
               workspace.settings?.receiptPaperSize === '58mm'
                 ? 'max-w-xs'
                 : workspace.settings?.receiptPaperSize === 'A4'
@@ -989,7 +1006,7 @@ export function PosSalesView({
                 {receipt.invoiceNo} · {receipt.date} · {workspace.settings?.receiptPaperSize || '80mm'}
               </div>
               {receipt.splitSummary && (
-                <div className="mt-1 text-xs font-mono-num font-semibold text-teal-700 dark:text-teal-400">
+                <div className="mt-1 text-xs font-mono-num font-semibold text-emerald-700 dark:text-emerald-400">
                   {receipt.splitSummary}
                 </div>
               )}
@@ -1045,7 +1062,7 @@ export function PosSalesView({
             </div>
 
             {shareNote && (
-              <div className="text-center text-xs font-semibold text-teal-700 dark:text-teal-300">
+              <div className="text-center text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                 {shareNote}
               </div>
             )}
@@ -1058,7 +1075,7 @@ export function PosSalesView({
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.printReceipt}</span>
@@ -1066,7 +1083,7 @@ export function PosSalesView({
               <button
                 type="button"
                 onClick={handleShareReceipt}
-                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800 rounded-lg cursor-pointer"
+                className="inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>{t.shareReceipt}</span>

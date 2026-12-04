@@ -1,5 +1,6 @@
-import { useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { formatNaira, TRANSLATIONS, type AppLanguage } from '../lib/i18n';
+import { calculatePayrollBreakdown } from '../lib/accounting';
 import type { WorkspacePayload } from '../types/erp';
 
 interface StaffBranchesViewProps {
@@ -22,6 +23,25 @@ interface StaffBranchesViewProps {
     openingCash: number;
   }) => Promise<void>;
   onClockOutShift: (payload: { shiftId: string; closingCash: number }) => Promise<void>;
+  onRunPayroll: (payload: {
+    branchId: string;
+    staffId?: string | null;
+    staffName: string;
+    payPeriod: string;
+    grossSalary: number;
+    employeePensionRate: number;
+    employerPensionRate: number;
+    payeRate?: number;
+    payeAmountOverride?: number;
+    paymentChannel: 'bank_transfer' | 'cash';
+    payDate?: string;
+  }) => Promise<void>;
+  onRemitPayrollLiability: (payload: {
+    payrollId: string;
+    liabilityType: 'paye' | 'pension';
+    paymentChannel: 'bank_transfer' | 'cash';
+    remitDate?: string;
+  }) => Promise<void>;
 }
 
 export function StaffBranchesView({
@@ -32,9 +52,11 @@ export function StaffBranchesView({
   onCreateBranch,
   onClockInShift,
   onClockOutShift,
+  onRunPayroll,
+  onRemitPayrollLiability,
 }: StaffBranchesViewProps) {
   const t = TRANSLATIONS[language];
-  const [subTab, setSubTab] = useState<'staff' | 'shifts' | 'branches' | 'audit'>('staff');
+  const [subTab, setSubTab] = useState<'staff' | 'shifts' | 'payroll' | 'branches' | 'audit'>('staff');
 
   const [branchCode, setBranchCode] = useState('');
   const [branchName, setBranchName] = useState('');
@@ -46,6 +68,29 @@ export function StaffBranchesView({
   );
   const [openingCash, setOpeningCash] = useState('50000');
   const [closingAmounts, setClosingAmounts] = useState<Record<string, string>>({});
+
+  // Payroll, Pension & PAYE state
+  const [payStaffId, setPayStaffId] = useState(workspace.staff[0]?.id || '');
+  const [payPeriod, setPayPeriod] = useState(new Date().toISOString().slice(0, 7));
+  const [grossSalary, setGrossSalary] = useState('100000');
+  const [empPensionRate, setEmpPensionRate] = useState('8');
+  const [employerPensionRate, setEmployerPensionRate] = useState('10');
+  const [payeMode, setPayeMode] = useState<'amount' | 'rate'>('amount');
+  const [payeValue, setPayeValue] = useState('5000');
+  const [payChannel, setPayChannel] = useState<'bank_transfer' | 'cash'>('bank_transfer');
+  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+
+  const payrollPreview = useMemo(
+    () =>
+      calculatePayrollBreakdown({
+        grossSalary: Number(grossSalary) || 0,
+        employeePensionRate: Number(empPensionRate) || 0,
+        employerPensionRate: Number(employerPensionRate) || 0,
+        payeRate: payeMode === 'rate' ? Number(payeValue) || 0 : undefined,
+        payeAmountOverride: payeMode === 'amount' ? Number(payeValue) || 0 : undefined,
+      }),
+    [grossSalary, empPensionRate, employerPensionRate, payeMode, payeValue]
+  );
 
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -101,6 +146,47 @@ export function StaffBranchesView({
     }
   };
 
+  const handleRunPayroll = async (e: FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    setErr(null);
+    try {
+      const member = workspace.staff.find((s) => s.id === payStaffId);
+      await onRunPayroll({
+        branchId: activeBranchId,
+        staffId: member?.id || null,
+        staffName: member?.fullName || workspace.me.profile.fullName,
+        payPeriod,
+        grossSalary: Number(grossSalary) || 0,
+        employeePensionRate: Number(empPensionRate) || 0,
+        employerPensionRate: Number(employerPensionRate) || 0,
+        payeRate: payeMode === 'rate' ? Number(payeValue) || 0 : undefined,
+        payeAmountOverride: payeMode === 'amount' ? Number(payeValue) || 0 : undefined,
+        paymentChannel: payChannel,
+        payDate,
+      });
+      setMsg('Payroll, Pension & PAYE posted cleanly.');
+    } catch (e: any) {
+      setErr(e?.message || 'Payroll posting failed');
+    }
+  };
+
+  const handleRemit = async (payrollId: string, liabilityType: 'paye' | 'pension') => {
+    setMsg(null);
+    setErr(null);
+    try {
+      await onRemitPayrollLiability({
+        payrollId,
+        liabilityType,
+        paymentChannel: payChannel,
+        remitDate: payDate,
+      });
+      setMsg(`${liabilityType.toUpperCase()} liability remitted.`);
+    } catch (e: any) {
+      setErr(e?.message || 'Remittance failed');
+    }
+  };
+
   return (
     <div className="space-y-6">
       {err && (
@@ -112,15 +198,16 @@ export function StaffBranchesView({
         </div>
       )}
       {msg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {msg}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 p-1.5 bg-white dark:bg-[#0f161b] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-xs">
         {[
           { id: 'staff', label: language === 'ha' ? 'Ma’aikata da Iko (Roles)' : language === 'ar' ? 'الموظفون والصلاحيات' : 'Staff & Permissions' },
           { id: 'shifts', label: language === 'ha' ? 'Shift & Cash Drawer' : language === 'ar' ? 'المناوبات' : 'Shifts (Clock In/Out)' },
+          { id: 'payroll', label: t.payrollTab },
           { id: 'branches', label: language === 'ha' ? 'Rassa (Branches)' : language === 'ar' ? 'الفروع' : 'Branches' },
           { id: 'audit', label: t.auditLogsTitle },
         ].map((tab) => (
@@ -130,7 +217,7 @@ export function StaffBranchesView({
             onClick={() => setSubTab(tab.id as any)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
               subTab === tab.id
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                ? 'bg-emerald-700 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -141,7 +228,7 @@ export function StaffBranchesView({
 
       {subTab === 'staff' && (
         <div className="space-y-6">
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {t.branchesAndStaff} ({workspace.staff.length})
@@ -216,7 +303,7 @@ export function StaffBranchesView({
             </div>
           </section>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5">
+          <section className="erp-card rounded-2xl p-5">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white mb-3">
               Roles & Permissions Matrix
             </h3>
@@ -255,7 +342,7 @@ export function StaffBranchesView({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleClockIn}
-            className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit"
+            className="lg:col-span-4 erp-card rounded-2xl p-5 space-y-3 h-fit"
           >
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Start Staff Shift (Clock In)
@@ -282,13 +369,13 @@ export function StaffBranchesView({
             />
             <button
               type="submit"
-              className="w-full py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg cursor-pointer"
+              className="w-full py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg cursor-pointer"
             >
               Clock In
             </button>
           </form>
 
-          <section className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="lg:col-span-8 erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Shift Log ({workspace.staffShifts.length})
@@ -335,7 +422,7 @@ export function StaffBranchesView({
                               <button
                                 type="button"
                                 onClick={() => handleClockOut(sh.id)}
-                                className="px-2.5 py-1 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded cursor-pointer"
+                                className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer"
                               >
                                 Clock Out
                               </button>
@@ -356,11 +443,216 @@ export function StaffBranchesView({
         </div>
       )}
 
+      {subTab === 'payroll' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <form
+            onSubmit={handleRunPayroll}
+            className="lg:col-span-5 erp-card rounded-2xl p-5 space-y-3 h-fit"
+          >
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+              {t.payrollTab}
+            </h3>
+            <p className="text-xs text-slate-500">
+              Customizable Employee & Employer Pension rates + PAYE Tax Withholding (tracked under 2110 PAYE & 2120 Pension Liabilities).
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <select
+                value={payStaffId}
+                onChange={(e) => setPayStaffId(e.target.value)}
+                className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {workspace.staff.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.fullName}
+                  </option>
+                ))}
+              </select>
+              <input
+                type="month"
+                value={payPeriod}
+                onChange={(e) => setPayPeriod(e.target.value)}
+                required
+                className="px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+              <input
+                type="number"
+                required
+                min="1"
+                step="0.01"
+                value={grossSalary}
+                onChange={(e) => setGrossSalary(e.target.value)}
+                placeholder="Gross Salary (₦)"
+                className="px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+              <select
+                value={payChannel}
+                onChange={(e) => setPayChannel(e.target.value as any)}
+                className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <option value="bank_transfer">Bank Transfer</option>
+                <option value="cash">Cash in Hand</option>
+              </select>
+              <div>
+                <label className="block text-[11px] text-slate-500 mb-1">Employee Pension %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="50"
+                  step="0.1"
+                  value={empPensionRate}
+                  onChange={(e) => setEmpPensionRate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] text-slate-500 mb-1">Employer Pension %</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="50"
+                  step="0.1"
+                  value={employerPensionRate}
+                  onChange={(e) => setEmployerPensionRate(e.target.value)}
+                  className="w-full px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+              <select
+                value={payeMode}
+                onChange={(e) => setPayeMode(e.target.value as any)}
+                className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <option value="amount">PAYE Fixed Amount (₦)</option>
+                <option value="rate">PAYE Percentage (%)</option>
+              </select>
+              <input
+                type="number"
+                min="0"
+                step="0.01"
+                value={payeValue}
+                onChange={(e) => setPayeValue(e.target.value)}
+                placeholder={payeMode === 'amount' ? 'PAYE (₦)' : 'PAYE (%)'}
+                className="px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+              <input
+                type="date"
+                value={payDate}
+                onChange={(e) => setPayDate(e.target.value)}
+                className="sm:col-span-2 px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+            </div>
+
+            <div className="p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg text-xs space-y-1">
+              <div className="flex justify-between">
+                <span>Employee Pension ({empPensionRate}%):</span>
+                <span className="font-mono-num">{formatNaira(payrollPreview.employeePension)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Employer Pension ({employerPensionRate}%):</span>
+                <span className="font-mono-num">{formatNaira(payrollPreview.employerPension)}</span>
+              </div>
+              <div className="flex justify-between font-semibold">
+                <span>Total Pension Remittance:</span>
+                <span className="font-mono-num">{formatNaira(payrollPreview.totalPension)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>PAYE Tax Payable:</span>
+                <span className="font-mono-num">{formatNaira(payrollPreview.payeAmount)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-slate-200 dark:border-slate-700">
+                <span>Net Salary Paid:</span>
+                <span className="font-mono-num">{formatNaira(payrollPreview.netSalary)}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="w-full py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg cursor-pointer"
+            >
+              Post Payroll & Withholding
+            </button>
+          </form>
+
+          <section className="lg:col-span-7 erp-card rounded-2xl overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
+              <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
+                Payroll, Pension & PAYE Register ({(workspace.payrollRuns || []).length})
+              </h3>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60">
+                    <th className="py-2.5 px-4">Staff / Period</th>
+                    <th className="py-2.5 px-4 text-right">Gross</th>
+                    <th className="py-2.5 px-4 text-right">Net Paid</th>
+                    <th className="py-2.5 px-4 text-right">PAYE</th>
+                    <th className="py-2.5 px-4 text-right">Pension</th>
+                    <th className="py-2.5 px-4 text-right">Remit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+                  {(workspace.payrollRuns || []).length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-6 text-center text-slate-500">
+                        {t.noData}
+                      </td>
+                    </tr>
+                  ) : (
+                    (workspace.payrollRuns || []).map((pr) => (
+                      <tr key={pr.id}>
+                        <td className="py-2.5 px-4">
+                          <div className="font-semibold text-slate-900 dark:text-white">{pr.staffName}</div>
+                          <div className="text-[11px] font-mono-num text-slate-500">
+                            {pr.payPeriod} · {pr.payDate}
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-num">{formatNaira(pr.grossSalary)}</td>
+                        <td className="py-2.5 px-4 text-right font-mono-num font-bold text-emerald-700 dark:text-emerald-400">
+                          {formatNaira(pr.netSalary)}
+                        </td>
+                        <td className="py-2.5 px-4 text-right font-mono-num">{formatNaira(pr.payeAmount)}</td>
+                        <td className="py-2.5 px-4 text-right font-mono-num">{formatNaira(pr.totalPension)}</td>
+                        <td className="py-2.5 px-4 text-right">
+                          <div className="inline-flex gap-1">
+                            {pr.payeStatus === 'pending' && Number(pr.payeAmount) > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRemit(pr.id, 'paye')}
+                                className="px-2 py-1 text-[11px] font-semibold bg-amber-600 text-white rounded cursor-pointer"
+                              >
+                                Remit PAYE
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-emerald-700 dark:text-emerald-400">PAYE OK</span>
+                            )}
+                            {pr.pensionStatus === 'pending' && Number(pr.totalPension) > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() => handleRemit(pr.id, 'pension')}
+                                className="px-2 py-1 text-[11px] font-semibold bg-emerald-700 hover:bg-emerald-800 text-white rounded cursor-pointer"
+                              >
+                                Remit Pen
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-emerald-700 dark:text-emerald-400">Pen OK</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
       {subTab === 'branches' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <form
             onSubmit={handleAddBranch}
-            className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit"
+            className="lg:col-span-5 erp-card rounded-2xl p-5 space-y-3 h-fit"
           >
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.addBranch}
@@ -397,13 +689,13 @@ export function StaffBranchesView({
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
             >
               {t.addBranch}
             </button>
           </form>
 
-          <section className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
+          <section className="lg:col-span-7 erp-card rounded-2xl p-5 space-y-2">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white mb-2">
               Active Branches ({workspace.branches.length})
             </h3>
@@ -421,7 +713,7 @@ export function StaffBranchesView({
                     {b.city}, {b.state}
                   </div>
                 </div>
-                <span className="font-semibold text-teal-700 dark:text-teal-400">
+                <span className="font-semibold text-emerald-700 dark:text-emerald-400">
                   {b.isHeadOffice ? 'Head Office' : 'Branch'}
                 </span>
               </div>
@@ -431,7 +723,7 @@ export function StaffBranchesView({
       )}
 
       {subTab === 'audit' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="erp-card rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.auditLogsTitle} ({workspace.auditLogs.length})

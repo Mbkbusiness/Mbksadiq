@@ -308,12 +308,12 @@ export function InventoryPurchasesView({
         </div>
       )}
       {msg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {msg}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 p-1.5 bg-white dark:bg-[#0f161b] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-xs">
         {[
           { id: 'catalog', label: t.addProduct },
           { id: 'restock', label: t.recordPurchase },
@@ -327,7 +327,7 @@ export function InventoryPurchasesView({
             onClick={() => setSubTab(tab.id as any)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
               subTab === tab.id
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                ? 'bg-emerald-700 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -338,7 +338,7 @@ export function InventoryPurchasesView({
 
       {subTab === 'catalog' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <form onSubmit={handleAddProduct} className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <form onSubmit={handleAddProduct} className="lg:col-span-8 erp-card rounded-2xl p-5 space-y-4">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.addProduct}
             </h3>
@@ -531,13 +531,13 @@ export function InventoryPurchasesView({
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
             >
               {t.save}
             </button>
           </form>
 
-          <form onSubmit={handleAddCategory} className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit">
+          <form onSubmit={handleAddCategory} className="lg:col-span-4 erp-card rounded-2xl p-5 space-y-3 h-fit">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Product Categories ({workspace.categories.length})
             </h3>
@@ -556,7 +556,7 @@ export function InventoryPurchasesView({
             />
             <button
               type="submit"
-              className="w-full py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+              className="w-full py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
             >
               Add Category
             </button>
@@ -566,12 +566,12 @@ export function InventoryPurchasesView({
 
       {subTab === 'restock' && (
         <div className="space-y-6">
-          <form onSubmit={handlePurchase} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <form onSubmit={handlePurchase} className="erp-card rounded-2xl p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {t.recordPurchase}
               </h3>
-              <span className="font-mono-num text-xs font-bold text-teal-700 dark:text-teal-400">
+              <span className="font-mono-num text-xs font-bold text-emerald-700 dark:text-emerald-400">
                 {t.grandTotal}: {formatNaira(landedPurchaseTotal)}
               </span>
             </div>
@@ -691,13 +691,13 @@ export function InventoryPurchasesView({
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
             >
               {t.recordPurchase}
             </button>
           </form>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {language === 'ha'
@@ -753,7 +753,7 @@ export function InventoryPurchasesView({
       )}
 
       {subTab === 'count' && (
-        <form onSubmit={handleCountSubmit} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <form onSubmit={handleCountSubmit} className="erp-card rounded-2xl p-5 space-y-4">
           <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
             Physical Stock Count & Adjustment
           </h3>
@@ -784,14 +784,14 @@ export function InventoryPurchasesView({
               className="px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             />
           </div>
-          <button type="submit" className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg cursor-pointer">
+          <button type="submit" className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg cursor-pointer">
             Save Stock Count
           </button>
         </form>
       )}
 
       {subTab === 'transfer' && (
-        <form onSubmit={handleTransferSubmit} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <form onSubmit={handleTransferSubmit} className="erp-card rounded-2xl p-5 space-y-4">
           <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
             Inter-Branch Stock Transfer
           </h3>
@@ -832,14 +832,14 @@ export function InventoryPurchasesView({
               className="px-3 py-2 text-sm font-mono-num bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg"
             />
           </div>
-          <button type="submit" className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer">
+          <button type="submit" className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer">
             Transfer Stock
           </button>
         </form>
       )}
 
       {subTab === 'movements' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="erp-card rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Stock Movement History ({workspace.stockMovements.length})
@@ -876,7 +876,7 @@ export function InventoryPurchasesView({
         </section>
       )}
 
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      <section className="erp-card rounded-2xl overflow-hidden">
         <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
             {t.navInventory} ({filteredCatalog.length})
@@ -909,7 +909,7 @@ export function InventoryPurchasesView({
                 onClick={() => setInvFilter(f.id)}
                 className={`px-2.5 py-1 text-xs font-semibold rounded-lg border cursor-pointer ${
                   invFilter === f.id
-                    ? 'bg-teal-700 border-teal-700 text-white'
+                    ? 'bg-emerald-700 border-emerald-700 text-white'
                     : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300'
                 }`}
               >
@@ -1001,7 +1001,7 @@ export function InventoryPurchasesView({
         >
           <form
             onSubmit={handleSaveEditProduct}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md p-5 space-y-3"
+            className="erp-card rounded-2xl w-full max-w-md p-5 space-y-3"
           >
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.editProduct}: {editingProd.nameEn}
@@ -1105,7 +1105,7 @@ export function InventoryPurchasesView({
             <div className="flex gap-3 pt-2">
               <button
                 type="submit"
-                className="flex-1 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                className="flex-1 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 {t.save}
               </button>

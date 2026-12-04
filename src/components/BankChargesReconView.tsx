@@ -132,18 +132,18 @@ export function BankChargesReconView({
         </div>
       )}
       {msg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {msg}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 p-1.5 bg-white dark:bg-[#0f161b] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-xs">
         <button
           type="button"
           onClick={() => setSubTab('charges')}
           className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
             subTab === 'charges'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
@@ -154,7 +154,7 @@ export function BankChargesReconView({
           onClick={() => setSubTab('recon')}
           className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
             subTab === 'recon'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
@@ -169,7 +169,7 @@ export function BankChargesReconView({
       {subTab === 'charges' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0">
+            <div className="erp-card rounded-2xl p-3 sm:p-4 min-w-0">
               <div className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">
                 {t.kpiBankCharges}
               </div>
@@ -177,7 +177,7 @@ export function BankChargesReconView({
                 {formatNaira(totalCharges)}
               </div>
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0">
+            <div className="erp-card rounded-2xl p-3 sm:p-4 min-w-0">
               <div className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">
                 VAT on Bank/POS Charges
               </div>
@@ -185,17 +185,17 @@ export function BankChargesReconView({
                 {formatNaira(totalVat)}
               </div>
             </div>
-            <div className="col-span-2 sm:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0">
+            <div className="col-span-2 sm:col-span-1 erp-card rounded-2xl p-3 sm:p-4 min-w-0">
               <div className="text-[11px] sm:text-xs font-medium text-slate-500 truncate">
                 Active Charge Rules
               </div>
-              <div className="mt-1 font-mono-num text-sm sm:text-lg font-bold text-teal-700 dark:text-teal-400">
+              <div className="mt-1 font-mono-num text-sm sm:text-lg font-bold text-emerald-700 dark:text-emerald-400">
                 {workspace.bankChargeRules.filter((r) => r.isActive).length}
               </div>
             </div>
           </div>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {t.bankChargeRulesTitle}
@@ -247,7 +247,7 @@ export function BankChargesReconView({
             </div>
           </section>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {t.deductedChargesLog}
@@ -306,25 +306,25 @@ export function BankChargesReconView({
       {subTab === 'recon' && (
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div className="erp-card rounded-2xl p-4">
               <div className="text-xs text-slate-500">Matched Lines</div>
               <div className="mt-1 font-mono-num text-lg font-bold text-emerald-700 dark:text-emerald-400">
                 {reconSummary.matched}
               </div>
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div className="erp-card rounded-2xl p-4">
               <div className="text-xs text-slate-500">Unmatched Lines</div>
               <div className="mt-1 font-mono-num text-lg font-bold text-amber-700 dark:text-amber-400">
                 {reconSummary.unmatched}
               </div>
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div className="erp-card rounded-2xl p-4">
               <div className="text-xs text-slate-500">Duplicate Prevented</div>
               <div className="mt-1 font-mono-num text-lg font-bold text-red-600 dark:text-red-400">
                 {reconSummary.duplicates}
               </div>
             </div>
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+            <div className="erp-card rounded-2xl p-4">
               <div className="text-xs text-slate-500">Book vs Statement Diff</div>
               <div className="mt-1 font-mono-num text-lg font-bold text-slate-900 dark:text-white">
                 {formatNaira(reconSummary.discrepancy)}
@@ -335,7 +335,7 @@ export function BankChargesReconView({
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <form
               onSubmit={handleManualStmt}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3"
+              className="erp-card rounded-2xl p-5 space-y-3"
             >
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Manual Bank Statement Entry
@@ -393,13 +393,13 @@ export function BankChargesReconView({
               </div>
               <button
                 type="submit"
-                className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg cursor-pointer"
               >
                 Import & Auto-Match Line
               </button>
             </form>
 
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+            <div className="erp-card rounded-2xl p-5 space-y-3">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Paste Bank Statement CSV
               </h3>
@@ -416,14 +416,14 @@ export function BankChargesReconView({
               <button
                 type="button"
                 onClick={handleBulkCsv}
-                className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+                className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 Parse & Reconcile CSV
               </button>
             </div>
           </div>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+          <section className="erp-card rounded-2xl p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
@@ -459,7 +459,7 @@ export function BankChargesReconView({
                       setErr(e?.message || 'Save failed');
                     }
                   }}
-                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                  className="px-3.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
                 >
                   {t.saveReconciliation}
                 </button>
@@ -467,7 +467,7 @@ export function BankChargesReconView({
             </div>
           </section>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 Imported Statement Lines ({workspace.bankStatements.length})
@@ -533,7 +533,7 @@ export function BankChargesReconView({
           </section>
 
           {workspace.bankReconciliations.length > 0 && (
-            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="erp-card rounded-2xl overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                   Saved Reconciliations ({workspace.bankReconciliations.length})

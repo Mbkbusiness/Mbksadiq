@@ -3,6 +3,8 @@ import {
   computeBalanceSheet,
   computeCashFlowStatement,
   computeFinancialOverview,
+  computeGeneralLedger,
+  computeTrialBalance,
   reconcileBankStatements,
 } from './erpAnalytics';
 import { roundMoney } from './accounting';
@@ -46,6 +48,17 @@ export const ALL_30_REPORTS: ReportDefinition[] = [
   { id: 'capital', number: 28, titleEn: 'Owner Capital Report', titleHa: 'Rahoton Jarin Mai Kasuwanci', titleAr: 'تقرير رأس المال' },
   { id: 'bank_recon', number: 29, titleEn: 'Bank Reconciliation Report', titleHa: 'Rahoton Daidaita Banki', titleAr: 'تقرير مطابقة البنك' },
   { id: 'financial_pos', number: 30, titleEn: 'Financial Position Summary', titleHa: 'Takaitaccen Matsayin Kuɗi', titleAr: 'ملخص المركز المالي' },
+];
+
+export const EXTENDED_FINANCIAL_REPORTS: ReportDefinition[] = [
+  { id: 'trial_balance', number: 31, titleEn: 'Trial Balance', titleHa: 'Trial Balance (Daidaiton Debit & Credit)', titleAr: 'ميزان المراجعة' },
+  { id: 'general_ledger_balances', number: 32, titleEn: 'General Ledger Account Balances', titleHa: 'Ma’aunin Kowane Asusun Ledger', titleAr: 'أرصدة دفتر الأستاذ العام' },
+  { id: 'transaction_register', number: 33, titleEn: 'Transaction Register (Full)', titleHa: 'Cikakken Jerin Mu’amaloli (Register)', titleAr: 'سجل المعاملات الكامل' },
+  { id: 'investment_account', number: 34, titleEn: 'Investment Account Portfolio', titleHa: 'Asusun Zuba Jari (Investment)', titleAr: 'محفظة حساب الاستثمار' },
+  { id: 'fx_conversions', number: 35, titleEn: 'FX & Currency Exchange Charges', titleHa: 'Canjin Kuɗin Waje (FX & Fees)', titleAr: 'صرف العملات الأجنبية والرسوم' },
+  { id: 'fixed_assets_depreciation', number: 36, titleEn: 'Fixed Assets & Depreciation', titleHa: 'Kayan Aiki da Raguwar Daraja', titleAr: 'الأصول الثابتة والإهلاك' },
+  { id: 'payroll_paye_pension', number: 37, titleEn: 'Payroll, Pension & PAYE Tax', titleHa: 'Albashi, Fansho da Harajin PAYE', titleAr: 'الرواتب والمعاشات وضريبة الدخل' },
+  { id: 'business_loans', number: 38, titleEn: 'Business Loans Payable', titleHa: 'Basussukan Kasuwanci (Loans)', titleAr: 'قروض الأعمال المستحقة' },
 ];
 
 export interface ReportTableData {
@@ -144,11 +157,12 @@ export function buildReportData(
       return {
         columns: ['Line Item', 'Amount (NGN)'],
         rows: [
-          ['Net Sales Revenue', ov.netSales.toFixed(2)],
+          ['Net Sales Revenue (after Returns & Discounts)', ov.netSales.toFixed(2)],
+          ['Less: Sales Returns & Refunds', ov.salesReturns.toFixed(2)],
           ['Less: Cost of Goods Sold (COGS)', ov.cogs.toFixed(2)],
           ['Gross Profit', ov.grossProfit.toFixed(2)],
-          ['Plus: Other Income', ov.otherIncome.toFixed(2)],
-          ['Less: Operating Expenses & Bank Charges', ov.totalExpenses.toFixed(2)],
+          ['Plus: Other & Investment Income', ov.otherIncome.toFixed(2)],
+          ['Less: Operating, Depreciation, Payroll, FX & Bank Charges', ov.totalExpenses.toFixed(2)],
           ['Net Profit', ov.netProfit.toFixed(2)],
         ],
       };
@@ -173,8 +187,8 @@ export function buildReportData(
           ['Operating Cash Inflows', cf.operatingInflows.toFixed(2)],
           ['Operating Cash Outflows', cf.operatingOutflows.toFixed(2)],
           ['Net Operating Cash Flow', cf.netOperatingCashFlow.toFixed(2)],
-          ['Investing / Savings Net Cash Flow', cf.investingCashFlow.toFixed(2)],
-          ['Financing / Capital Net Cash Flow', cf.financingCashFlow.toFixed(2)],
+          ['Investing / Savings / Assets Net Cash Flow', cf.investingCashFlow.toFixed(2)],
+          ['Financing / Capital / Loans Net Cash Flow', cf.financingCashFlow.toFixed(2)],
           ['Net Change in Cash Position', cf.netCashChange.toFixed(2)],
         ],
       };
@@ -223,10 +237,19 @@ export function buildReportData(
       };
     case 'expenses':
       return {
-        columns: ['Expense No', 'Date', 'Category', 'Title', 'Channel', 'Amount'],
+        columns: ['Expense No', 'Date', 'Category', 'Title', 'Channel', 'Paid By', 'Receipt Ref', 'Amount'],
         rows: ws.expenses
           .filter((e) => inRange(e.expenseDate) && matchBranch(e.branchId))
-          .map((e) => [e.expenseNo, e.expenseDate, e.category, e.title, e.paymentChannel, e.amount]),
+          .map((e) => [
+            e.expenseNo,
+            e.expenseDate,
+            e.category,
+            e.title,
+            e.paymentChannel,
+            e.paidBy || '-',
+            e.receiptRef || '-',
+            e.amount,
+          ]),
       };
     case 'receivables':
       return {
@@ -364,6 +387,135 @@ export function buildReportData(
         ],
       };
     }
+    case 'trial_balance': {
+      const tb = computeTrialBalance(ws);
+      return {
+        columns: ['Code', 'Account', 'Type', 'Debit (NGN)', 'Credit (NGN)'],
+        rows: [
+          ...tb.rows.map((r) => [
+            r.code,
+            r.nameEn,
+            r.accountType,
+            r.debit > 0 ? r.debit.toFixed(2) : '0.00',
+            r.credit > 0 ? r.credit.toFixed(2) : '0.00',
+          ]),
+          ['TOTAL', tb.balanced ? 'Balanced' : 'Unbalanced', '-', tb.totalDebit.toFixed(2), tb.totalCredit.toFixed(2)],
+        ],
+      };
+    }
+    case 'general_ledger_balances': {
+      const gl = computeGeneralLedger(ws, undefined, startDate || undefined, endDate || undefined);
+      return {
+        columns: ['Code', 'Account', 'Normal', 'Opening', 'Period DR', 'Period CR', 'Closing Balance'],
+        rows: gl.map((g) => [
+          g.code,
+          g.nameEn,
+          g.normalBalance,
+          g.openingBalance.toFixed(2),
+          g.totalDebit.toFixed(2),
+          g.totalCredit.toFixed(2),
+          g.closingBalance.toFixed(2),
+        ]),
+      };
+    }
+    case 'transaction_register':
+      return {
+        columns: ['Date', 'Reference', 'Module', 'Account', 'Description', 'Staff', 'Direction', 'Amount'],
+        rows: ws.transactions
+          .filter((t) => inRange(t.transactionDate) && matchBranch(t.branchId))
+          .map((t) => [
+            t.transactionDate.slice(0, 10),
+            t.referenceNo,
+            t.sourceModule || 'general',
+            ws.accounts.find((a) => a.id === t.accountId)?.nameEn || t.accountId,
+            t.description,
+            t.staffName || '-',
+            t.direction,
+            `${t.direction === 'inflow' ? '+' : '-'}${t.amount}`,
+          ]),
+      };
+    case 'investment_account':
+      return {
+        columns: ['Venture Title', 'Counterparty', 'Capital', 'Profit', 'Loss', 'Withdrawn', 'Current Balance', 'Status'],
+        rows: (ws.businessInvestments || [])
+          .filter((inv) => matchBranch(inv.branchId))
+          .map((inv) => [
+            inv.title,
+            inv.counterParty || '-',
+            inv.capitalAmount,
+            inv.profitAmount,
+            inv.lossAmount,
+            inv.withdrawnAmount,
+            inv.currentBalance,
+            inv.status,
+          ]),
+      };
+    case 'fx_conversions':
+      return {
+        columns: ['Date', 'Reference', 'Direction', 'Currency', 'FX Amount', 'Rate', 'Naira Amount', 'FX Fee'],
+        rows: (ws.fxConversions || [])
+          .filter((f) => inRange(f.conversionDate) && matchBranch(f.branchId))
+          .map((f) => [
+            f.conversionDate,
+            f.referenceNo,
+            f.direction,
+            f.foreignCurrency,
+            f.foreignAmount,
+            f.exchangeRate,
+            f.nairaAmount,
+            f.feeAmount,
+          ]),
+      };
+    case 'fixed_assets_depreciation':
+      return {
+        columns: ['Code', 'Asset Name', 'Purchase Cost', 'Salvage', 'Life (Yrs)', 'Annual Depr.', 'Monthly Depr.', 'Accum. Depr.', 'Book Value'],
+        rows: (ws.fixedAssets || [])
+          .filter((fa) => matchBranch(fa.branchId))
+          .map((fa) => [
+            fa.assetCode,
+            fa.name,
+            fa.purchaseCost,
+            fa.salvageValue,
+            fa.usefulLifeYears,
+            fa.annualDepreciation,
+            fa.monthlyDepreciation,
+            fa.accumulatedDepreciation,
+            fa.currentBookValue,
+          ]),
+      };
+    case 'payroll_paye_pension':
+      return {
+        columns: ['Pay Date', 'Period', 'Staff', 'Gross Salary', 'Emp. Pension', 'Employer Pension', 'PAYE Tax', 'Net Salary', 'PAYE Status', 'Pension Status'],
+        rows: (ws.payrollRuns || [])
+          .filter((pr) => inRange(pr.payDate) && matchBranch(pr.branchId))
+          .map((pr) => [
+            pr.payDate,
+            pr.payPeriod,
+            pr.staffName,
+            pr.grossSalary,
+            pr.employeePension,
+            pr.employerPension,
+            pr.payeAmount,
+            pr.netSalary,
+            pr.payeStatus,
+            pr.pensionStatus,
+          ]),
+      };
+    case 'business_loans':
+      return {
+        columns: ['Loan Date', 'Reference', 'Lender', 'Principal', 'Repaid', 'Balance Due', 'Status'],
+        rows: (ws.businessLoans || [])
+          .filter((ln) => inRange(ln.loanDate) && matchBranch(ln.branchId))
+          .map((ln) => [
+            ln.loanDate,
+            ln.referenceNo,
+            ln.lenderName,
+            ln.principalAmount,
+            ln.repaidAmount,
+            ln.balanceDue,
+            ln.status,
+          ]),
+      };
     case 'financial_pos':
     default: {
       const ov = computeFinancialOverview(ws, branchId);
@@ -371,11 +523,15 @@ export function buildReportData(
         columns: ['Position Metric', 'NGN (₦)'],
         rows: [
           ['Total Available Money', ov.totalAvailableMoney.toFixed(2)],
+          ['Investment Account Balance', ov.totalBusinessInvestments.toFixed(2)],
+          ['Fixed Assets Book Value', ov.totalFixedAssetsBookValue.toFixed(2)],
           ['Total Owner Capital', ov.totalOwnerCapital.toFixed(2)],
           ['Inventory Value (Cost)', ov.totalStockValue.toFixed(2)],
           ['Expected Selling Value', ov.expectedSellingValue.toFixed(2)],
           ['Total Receivables', ov.totalReceivables.toFixed(2)],
           ['Total Payables', ov.totalPayables.toFixed(2)],
+          ['PAYE & Pension Payable', (ov.totalPayePayable + ov.totalPensionPayable).toFixed(2)],
+          ['Business Loans Payable', ov.totalLoansPayable.toFixed(2)],
           ['Gross Profit', ov.grossProfit.toFixed(2)],
           ['Net Profit', ov.netProfit.toFixed(2)],
         ],

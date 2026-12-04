@@ -6,17 +6,23 @@ import type {
   BankReconciliationRecord,
   BankStatementRecord,
   Branch,
+  BusinessInvestmentRecord,
+  BusinessInvestmentTxnRecord,
+  BusinessLoanRecord,
   BusinessSettings,
   CategoryRecord,
   CustomerRecord,
   DailyClosingRecord,
   ExpenseRecord,
+  FixedAssetRecord,
+  FxConversionRecord,
   InventoryRecord,
   InvestmentRecord,
   JournalEntryRecord,
   JournalLineRecord,
   LedgerAccount,
   PayableRecord,
+  PayrollRunRecord,
   PermissionRecord,
   ProductRecord,
   PurchaseRecord,
@@ -37,6 +43,106 @@ import type {
   WorkspacePayload,
 } from '../types/erp';
 import { roundMoney, validateJournalLines } from './accounting';
+import { EXTENDED_SYSTEM_ACCOUNTS, ensureExtendedAccounts } from './demoWorkspace';
+
+const EXTENDED_SUBLEDGER_KEY = 'mbksadiq_extended_subledgers_v1';
+
+export interface ExtendedSubledgers {
+  businessInvestments: BusinessInvestmentRecord[];
+  businessInvestmentTxns: BusinessInvestmentTxnRecord[];
+  fxConversions: FxConversionRecord[];
+  fixedAssets: FixedAssetRecord[];
+  payrollRuns: PayrollRunRecord[];
+  businessLoans: BusinessLoanRecord[];
+}
+
+export function loadExtendedSubledgers(scopeKey = 'default'): ExtendedSubledgers {
+  const empty: ExtendedSubledgers = {
+    businessInvestments: [],
+    businessInvestmentTxns: [],
+    fxConversions: [],
+    fixedAssets: [],
+    payrollRuns: [],
+    businessLoans: [],
+  };
+  try {
+    const raw = localStorage.getItem(`${EXTENDED_SUBLEDGER_KEY}_${scopeKey}`);
+    if (!raw) return empty;
+    const parsed = JSON.parse(raw);
+    return {
+      businessInvestments: parsed.businessInvestments || [],
+      businessInvestmentTxns: parsed.businessInvestmentTxns || [],
+      fxConversions: parsed.fxConversions || [],
+      fixedAssets: parsed.fixedAssets || [],
+      payrollRuns: parsed.payrollRuns || [],
+      businessLoans: parsed.businessLoans || [],
+    };
+  } catch {
+    return empty;
+  }
+}
+
+export function saveExtendedSubledgers(scopeKey: string, data: ExtendedSubledgers): void {
+  try {
+    localStorage.setItem(`${EXTENDED_SUBLEDGER_KEY}_${scopeKey}`, JSON.stringify(data));
+  } catch {
+    // ignore
+  }
+}
+
+export function extractExtendedSubledgers(ws: WorkspacePayload): ExtendedSubledgers {
+  return {
+    businessInvestments: ws.businessInvestments || [],
+    businessInvestmentTxns: ws.businessInvestmentTxns || [],
+    fxConversions: ws.fxConversions || [],
+    fixedAssets: ws.fixedAssets || [],
+    payrollRuns: ws.payrollRuns || [],
+    businessLoans: ws.businessLoans || [],
+  };
+}
+
+export async function resolveSupabaseAccountMap(
+  client: SupabaseClient,
+  accounts: LedgerAccount[]
+): Promise<Map<string, string>> {
+  const idMap = new Map<string, string>();
+  for (const acc of accounts) {
+    if (!acc.id.startsWith('acc-')) {
+      idMap.set(acc.id, acc.id);
+      continue;
+    }
+    const sys = EXTENDED_SYSTEM_ACCOUNTS.find((s) => s.id === acc.id || s.code === acc.code);
+    if (!sys) continue;
+    const { data: existing } = await client
+      .from('accounts')
+      .select('id')
+      .eq('code', sys.code)
+      .maybeSingle();
+    if (existing?.id) {
+      idMap.set(acc.id, existing.id);
+      continue;
+    }
+    const { data: inserted } = await client
+      .from('accounts')
+      .insert({
+        code: sys.code,
+        name_en: sys.nameEn,
+        name_ha: sys.nameHa,
+        account_type: sys.accountType,
+        account_subtype: sys.accountSubtype,
+        normal_balance: sys.normalBalance,
+        current_balance: 0,
+        is_system: true,
+        is_active: true,
+      })
+      .select('id')
+      .maybeSingle();
+    if (inserted?.id) {
+      idMap.set(acc.id, inserted.id);
+    }
+  }
+  return idMap;
+}
 
 function genRef(prefix: string): string {
   const stamp = Date.now().toString(36).toUpperCase();
@@ -411,6 +517,10 @@ function mapTransfer(r: Record<string, any>): TransferRecord {
 }
 
 function mapExpense(r: Record<string, any>): ExpenseRecord {
+  const notes = String(r.notes || '');
+  const paidByMatch = notes.match(/PaidBy:\s*([^|\]]+)/);
+  const receiptMatch = notes.match(/Ref:\s*([^|\]]+)/);
+  const renewalMatch = notes.match(/Renewal:\s*([^|\]]+)/);
   return {
     id: r.id,
     branchId: r.branch_id ?? null,
@@ -421,6 +531,9 @@ function mapExpense(r: Record<string, any>): ExpenseRecord {
     paymentChannel: r.payment_channel,
     expenseDate: r.expense_date,
     vendorName: r.vendor_name ?? null,
+    paidBy: paidByMatch ? paidByMatch[1].trim() : null,
+    receiptRef: receiptMatch ? receiptMatch[1].trim() : null,
+    renewalDate: renewalMatch ? renewalMatch[1].trim() : null,
   };
 }
 
@@ -711,6 +824,9 @@ export async function fetchSupabaseWorkspace(
     }
   }
 
+  const extended = loadExtendedSubledgers(authUser.id);
+  const accounts = ensureExtendedAccounts(accountRows.map(mapAccount));
+
   return {
     me: {
       profile: myProfile,
@@ -723,7 +839,7 @@ export async function fetchSupabaseWorkspace(
     rolePermissions: mappedRolePerms,
     staff: staffRows.map(mapProfile),
     settings: settingsRows[0] ? mapSettings(settingsRows[0]) : null,
-    accounts: accountRows.map(mapAccount),
+    accounts,
     bankChargeRules: ruleRows.map(mapRule),
     bankCharges: chargeRows.map(mapBankCharge),
     transactions: txnRows.map(mapTransaction),
@@ -751,6 +867,12 @@ export async function fetchSupabaseWorkspace(
     bankStatements: stmtRows.map(mapBankStatement),
     bankReconciliations: reconRows.map(mapBankRecon),
     auditLogs: auditRows.map(mapAuditLog),
+    businessInvestments: extended.businessInvestments,
+    businessInvestmentTxns: extended.businessInvestmentTxns,
+    fxConversions: extended.fxConversions,
+    fixedAssets: extended.fixedAssets,
+    payrollRuns: extended.payrollRuns,
+    businessLoans: extended.businessLoans,
   };
 }
 
@@ -1155,18 +1277,26 @@ export async function rpcRecordExpense(
     title: string;
     amount: number;
     paymentChannel: 'cash' | 'bank_transfer' | 'pos';
+    expenseDate?: string;
     vendorName?: string;
+    paidBy?: string;
+    receiptRef?: string;
+    renewalDate?: string;
   }
 ): Promise<void> {
+  const metaParts: string[] = [];
+  if (payload.paidBy) metaParts.push(`PaidBy: ${payload.paidBy}`);
+  if (payload.receiptRef) metaParts.push(`Ref: ${payload.receiptRef}`);
+  if (payload.renewalDate) metaParts.push(`Renewal: ${payload.renewalDate}`);
   const { error } = await client.rpc('rpc_record_expense', {
     p_branch_id: payload.branchId,
     p_category: payload.category,
     p_title: payload.title,
     p_amount: roundMoney(payload.amount),
     p_payment_channel: payload.paymentChannel,
-    p_expense_date: new Date().toISOString().slice(0, 10),
+    p_expense_date: payload.expenseDate || new Date().toISOString().slice(0, 10),
     p_vendor_name: payload.vendorName || null,
-    p_notes: null,
+    p_notes: metaParts.length > 0 ? `[${metaParts.join(' | ')}]` : null,
     p_device_id: 'web-client',
     p_client_idempotency_key: genRef('EXP'),
   });

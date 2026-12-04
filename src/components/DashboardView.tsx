@@ -36,22 +36,28 @@ const HIDDEN_KPIS_KEY = 'mbksadiq_hidden_kpis_v1';
 
 const DEFAULT_KPI_KEYS = [
   'available',
+  'netProfit',
+  'capital',
+  'stockCost',
   'cash',
   'bank',
   'pos',
   'savings',
-  'capital',
-  'stockCost',
+  'investmentAccount',
   'inventoryInv',
   'expectedSell',
   'expectedProfit',
+  'fixedAssetsBook',
   'receivables',
   'payables',
+  'payrollLiabilities',
+  'loansPayable',
   'expenses',
   'bankCharges',
   'grossProfit',
-  'netProfit',
 ];
+
+const HERO_KPI_IDS = new Set(['available', 'netProfit', 'capital', 'stockCost']);
 
 export function DashboardView({
   workspace,
@@ -75,7 +81,10 @@ export function DashboardView({
       const saved = localStorage.getItem(KPI_ORDER_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const missing = DEFAULT_KPI_KEYS.filter((k) => !parsed.includes(k));
+          return [...parsed, ...missing];
+        }
       }
     } catch {
       // ignore
@@ -158,23 +167,139 @@ export function DashboardView({
     [workspace, language, offlinePendingCount]
   );
 
-  const kpiDict: Record<string, { label: string; value: string; sub: string }> = {
-    available: { label: t.kpiAvailableMoney, value: formatNaira(overview.totalAvailableMoney), sub: 'Cash+Bank+POS+Savings' },
+  // Real data asset allocation mix for the visual stacked treasury bar
+  const allocationSegments = useMemo(() => {
+    const segments = [
+      {
+        key: 'cash',
+        label: t.kpiCashHand,
+        amount: Math.max(0, overview.totalCash),
+        color: 'bg-emerald-600',
+        swatch: 'bg-emerald-600',
+      },
+      {
+        key: 'bank',
+        label: t.kpiBankBalance,
+        amount: Math.max(0, overview.totalBank),
+        color: 'bg-teal-600',
+        swatch: 'bg-teal-600',
+      },
+      {
+        key: 'pos',
+        label: t.kpiPosBalance,
+        amount: Math.max(0, overview.totalPos),
+        color: 'bg-amber-500',
+        swatch: 'bg-amber-500',
+      },
+      {
+        key: 'savings',
+        label: t.kpiSavings,
+        amount: Math.max(0, overview.totalSavings),
+        color: 'bg-sky-600',
+        swatch: 'bg-sky-600',
+      },
+      {
+        key: 'investment',
+        label: t.kpiInvestmentAccount,
+        amount: Math.max(0, overview.totalBusinessInvestments),
+        color: 'bg-indigo-600',
+        swatch: 'bg-indigo-600',
+      },
+      {
+        key: 'stock',
+        label: t.kpiStockValue,
+        amount: Math.max(0, overview.totalStockValue),
+        color: 'bg-slate-600',
+        swatch: 'bg-slate-600',
+      },
+    ];
+    const total = segments.reduce((s, x) => s + x.amount, 0) || 1;
+    return segments.map((seg) => ({
+      ...seg,
+      pct: (seg.amount / total) * 100,
+    }));
+  }, [overview, t]);
+
+  const grossMarginPct = useMemo(() => {
+    const rev = overview.grossProfit + (overview.totalExpenses - overview.totalBankCharges);
+    const basis = Math.max(overview.grossProfit, rev, 1);
+    return Math.max(0, Math.min(100, (overview.grossProfit / basis) * 100));
+  }, [overview]);
+
+  const netMarginPct = useMemo(() => {
+    const basis = Math.max(overview.grossProfit, 1);
+    return Math.max(0, Math.min(100, (overview.netProfit / basis) * 100));
+  }, [overview]);
+
+  const kpiDict: Record<string, { label: string; value: string; sub: string; primary?: boolean }> = {
+    available: {
+      label: t.kpiAvailableMoney,
+      value: formatNaira(overview.totalAvailableMoney),
+      sub: 'Cash + Bank + POS + Savings',
+      primary: true,
+    },
     cash: { label: t.kpiCashHand, value: formatNaira(overview.totalCash), sub: '1010 · Cash' },
     bank: { label: t.kpiBankBalance, value: formatNaira(overview.totalBank), sub: '1020 · Bank' },
     pos: { label: t.kpiPosBalance, value: formatNaira(overview.totalPos), sub: '1030 · POS' },
     savings: { label: t.kpiSavings, value: formatNaira(overview.totalSavings), sub: '1040 · Reserve' },
-    capital: { label: t.kpiOwnerCapital, value: formatNaira(overview.totalOwnerCapital), sub: '3010 · Equity' },
-    stockCost: { label: t.kpiStockValue, value: formatNaira(overview.totalStockValue), sub: '1200 · Cost Basis' },
-    inventoryInv: { label: t.kpiInventoryInv, value: formatNaira(overview.totalInventoryInvestment), sub: 'Stock Ledger' },
-    expectedSell: { label: t.kpiExpectedSelling, value: formatNaira(overview.expectedSellingValue), sub: 'Retail Valuation' },
-    expectedProfit: { label: t.kpiExpectedProfit, value: formatNaira(overview.expectedStockProfit), sub: 'Unrealized Margin' },
+    investmentAccount: {
+      label: t.kpiInvestmentAccount,
+      value: formatNaira(overview.totalBusinessInvestments),
+      sub: `1050 · Profit ${formatNaira(overview.investmentProfit)}`,
+    },
+    capital: {
+      label: t.kpiOwnerCapital,
+      value: formatNaira(overview.totalOwnerCapital),
+      sub: '3010 · Equity',
+      primary: true,
+    },
+    stockCost: {
+      label: t.kpiStockValue,
+      value: formatNaira(overview.totalStockValue),
+      sub: '1200 · Cost Basis',
+      primary: true,
+    },
+    inventoryInv: {
+      label: t.kpiInventoryInv,
+      value: formatNaira(overview.totalInventoryInvestment),
+      sub: 'Stock Ledger',
+    },
+    expectedSell: {
+      label: t.kpiExpectedSelling,
+      value: formatNaira(overview.expectedSellingValue),
+      sub: 'Retail Valuation',
+    },
+    expectedProfit: {
+      label: t.kpiExpectedProfit,
+      value: formatNaira(overview.expectedStockProfit),
+      sub: 'Unrealized Margin',
+    },
+    fixedAssetsBook: {
+      label: t.kpiFixedAssetsBook,
+      value: formatNaira(overview.totalFixedAssetsBookValue),
+      sub: `1500-1590 · Depr ${formatNaira(overview.totalAccumulatedDepreciation)}`,
+    },
     receivables: { label: t.kpiReceivables, value: formatNaira(overview.totalReceivables), sub: '1100 · Customers' },
     payables: { label: t.kpiPayables, value: formatNaira(overview.totalPayables), sub: '2010 · Suppliers' },
-    expenses: { label: t.kpiExpenses, value: formatNaira(overview.totalExpenses), sub: '5100+5200 · Costs' },
+    payrollLiabilities: {
+      label: t.kpiPayrollLiabilities,
+      value: formatNaira(overview.totalPayePayable + overview.totalPensionPayable),
+      sub: `PAYE ${formatNaira(overview.totalPayePayable)} · Pen ${formatNaira(overview.totalPensionPayable)}`,
+    },
+    loansPayable: {
+      label: t.kpiLoansPayable,
+      value: formatNaira(overview.totalLoansPayable),
+      sub: '2200 · Loans Payable',
+    },
+    expenses: { label: t.kpiExpenses, value: formatNaira(overview.totalExpenses), sub: 'Operating + Charges + Depr' },
     bankCharges: { label: t.kpiBankCharges, value: formatNaira(overview.totalBankCharges), sub: '5200 · Auto-Deducted' },
-    grossProfit: { label: t.kpiGrossProfit, value: formatNaira(overview.grossProfit), sub: 'Net Sales - COGS' },
-    netProfit: { label: t.kpiNetProfit, value: formatNaira(overview.netProfit), sub: 'Realized Net Profit' },
+    grossProfit: { label: t.kpiGrossProfit, value: formatNaira(overview.grossProfit), sub: 'Net Sales − COGS' },
+    netProfit: {
+      label: t.kpiNetProfit,
+      value: formatNaira(overview.netProfit),
+      sub: 'Realized Net Profit',
+      primary: true,
+    },
   };
 
   const dailyCards = [
@@ -191,12 +316,13 @@ export function DashboardView({
 
   return (
     <div className="space-y-6">
+      {/* Page Header */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold text-slate-900 dark:text-white">
+          <h2 className="font-display text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900 dark:text-white">
             {t.navDashboard}
           </h2>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
             {workspace.settings?.businessName || t.appName} · {t.currency} · {workspace.me.profile.fullName}
           </p>
         </div>
@@ -207,15 +333,15 @@ export function DashboardView({
             aria-label="Report date"
             value={reportDate}
             onChange={(e) => setReportDate(e.target.value)}
-            className="px-3 py-1.5 text-xs font-mono-num bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-200"
+            className="px-3 py-2 text-xs font-mono-num bg-white dark:bg-[#0f161b] border border-slate-200/90 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-200 shadow-xs"
           />
           <button
             type="button"
             onClick={() => setCustomizeMode((v) => !v)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg border cursor-pointer transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-xl border cursor-pointer transition-colors ${
               customizeMode
-                ? 'bg-teal-700 border-teal-700 text-white'
-                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200'
+                ? 'bg-emerald-700 border-emerald-700 text-white shadow-sm'
+                : 'bg-white dark:bg-[#0f161b] border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-emerald-600/40'
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
@@ -225,7 +351,7 @@ export function DashboardView({
             <button
               type="button"
               onClick={resetCustomization}
-              className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-lg cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-white dark:bg-[#0f161b] border border-slate-200/90 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl cursor-pointer hover:bg-slate-50"
             >
               <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
               <span>{t.resetLayout}</span>
@@ -234,9 +360,9 @@ export function DashboardView({
         </div>
       </div>
 
-      {/* Customizable Quick Module Icon Grid */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-        <div className="flex items-center justify-between mb-3">
+      {/* Quick Module Launcher Grid */}
+      <section className="erp-card rounded-2xl p-4 sm:p-5">
+        <div className="flex items-center justify-between mb-3.5">
           <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
             {language === 'ha'
               ? 'Gajerun Hanyoyin Sassan Manhaja (Grid)'
@@ -244,13 +370,13 @@ export function DashboardView({
               ? 'شبكة الوصول السريع للأقسام'
               : 'Quick Modules Grid'}
           </h3>
-          <div className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400">
-            <Cloud className="w-3.5 h-3.5" aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+            <Cloud className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
             <span>{isOnline ? t.onlineStatus : t.offlineStatus}</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2">
+        <div className="grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-10 gap-2.5">
           {quickTiles.map((tile) => {
             const Icon = tile.icon;
             return (
@@ -272,9 +398,11 @@ export function DashboardView({
                 <button
                   type="button"
                   onClick={() => onNavigate(tile.key)}
-                  className="w-full flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 hover:border-teal-600 text-slate-800 dark:text-slate-100 cursor-pointer transition-colors"
+                  className="group w-full flex flex-col items-center justify-center gap-2 p-2.5 rounded-xl border border-slate-200/75 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/40 hover:bg-white dark:hover:bg-slate-800 hover:border-emerald-600/50 hover:-translate-y-0.5 text-slate-800 dark:text-slate-100 cursor-pointer transition-all duration-150"
                 >
-                  <Icon className="w-5 h-5 text-teal-700 dark:text-teal-400" aria-hidden="true" />
+                  <span className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-200/60 dark:border-emerald-800/60 flex items-center justify-center transition-colors group-hover:bg-emerald-700 group-hover:text-white group-hover:border-emerald-700 text-emerald-700 dark:text-emerald-400">
+                    <Icon className="w-4 h-4" aria-hidden="true" />
+                  </span>
                   <span className="text-[11px] font-semibold leading-tight text-center truncate w-full">
                     {tile.label}
                   </span>
@@ -305,14 +433,17 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* 16 Financial Overview Cards (Draggable, Reorderable & Hideable) */}
+      {/* Executive Financial Overview KPIs (20 Cards, Reorderable & Hideable) */}
       <section aria-label="Financial Overview">
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
-          {kpiOrder.map((id) => {
+        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          {kpiOrder.map((id, idx) => {
             const kpi = kpiDict[id];
             if (!kpi) return null;
             const isHidden = hiddenKpis.includes(id);
             if (isHidden && !customizeMode) return null;
+
+            const isLeadAnchor = id === 'available';
+            const isHeroTier = HERO_KPI_IDS.has(id) || idx < 4;
 
             return (
               <div
@@ -323,12 +454,20 @@ export function DashboardView({
                   if (customizeMode) e.preventDefault();
                 }}
                 onDrop={() => dropKpiOn(id)}
-                className={`bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 transition-opacity min-w-0 ${
-                  isHidden ? 'opacity-45' : 'opacity-100'
-                }`}
+                className={`rounded-2xl transition-all duration-150 min-w-0 ${
+                  isLeadAnchor
+                    ? 'bg-[#0b5e4e] text-white border border-emerald-800 p-4 sm:p-5 shadow-md'
+                    : isHeroTier
+                    ? 'erp-card p-4 sm:p-5'
+                    : 'erp-card p-3.5 sm:p-4'
+                } ${isHidden ? 'opacity-45' : 'opacity-100'}`}
               >
                 <div className="flex items-start justify-between gap-1.5">
-                  <div className="text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400 leading-snug line-clamp-2">
+                  <div
+                    className={`text-xs font-semibold leading-snug line-clamp-2 ${
+                      isLeadAnchor ? 'text-emerald-100' : 'text-slate-500 dark:text-slate-400'
+                    }`}
+                  >
                     {kpi.label}
                   </div>
                   {customizeMode && (
@@ -337,7 +476,7 @@ export function DashboardView({
                         type="button"
                         aria-label={`Move ${kpi.label} backward`}
                         onClick={() => moveKpi(id, -1)}
-                        className="p-1 border border-slate-200 dark:border-slate-700 rounded cursor-pointer"
+                        className="p-1 border border-slate-200/60 dark:border-slate-700 rounded cursor-pointer"
                       >
                         <ArrowLeft className="w-3 h-3" />
                       </button>
@@ -345,7 +484,7 @@ export function DashboardView({
                         type="button"
                         aria-label={`Move ${kpi.label} forward`}
                         onClick={() => moveKpi(id, 1)}
-                        className="p-1 border border-slate-200 dark:border-slate-700 rounded cursor-pointer"
+                        className="p-1 border border-slate-200/60 dark:border-slate-700 rounded cursor-pointer"
                       >
                         <ArrowRight className="w-3 h-3" />
                       </button>
@@ -353,17 +492,30 @@ export function DashboardView({
                         type="button"
                         aria-label={isHidden ? `Show ${kpi.label}` : `Hide ${kpi.label}`}
                         onClick={() => toggleHideKpi(id)}
-                        className="p-1 border border-slate-200 dark:border-slate-700 rounded cursor-pointer"
+                        className="p-1 border border-slate-200/60 dark:border-slate-700 rounded cursor-pointer"
                       >
                         {isHidden ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                       </button>
                     </div>
                   )}
                 </div>
-                <div className="mt-1.5 font-mono-num text-sm sm:text-lg font-bold text-slate-900 dark:text-white truncate">
+
+                <div
+                  className={`mt-2 font-mono-num font-bold tracking-tight truncate ${
+                    isLeadAnchor
+                      ? 'text-xl sm:text-2xl text-white'
+                      : isHeroTier
+                      ? 'text-lg sm:text-xl text-slate-900 dark:text-white'
+                      : 'text-sm sm:text-lg text-slate-900 dark:text-white'
+                  }`}
+                >
                   {kpi.value}
                 </div>
-                <div className="mt-0.5 sm:mt-1 text-[10px] sm:text-xs text-slate-400 dark:text-slate-500 truncate">
+                <div
+                  className={`mt-1 text-[11px] truncate ${
+                    isLeadAnchor ? 'text-emerald-200/90' : 'text-slate-400 dark:text-slate-500'
+                  }`}
+                >
                   {kpi.sub}
                 </div>
               </div>
@@ -372,22 +524,120 @@ export function DashboardView({
         </div>
       </section>
 
-      {/* Daily Business Overview (9 Cards) */}
-      <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
-        <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white mb-3">
-          {language === 'ha'
-            ? `Taƙaitaccen Cinikin Rana (${reportDate})`
-            : language === 'ar'
-            ? `ملخص النشاط اليومي (${reportDate})`
-            : `Daily Business Overview (${reportDate})`}
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      {/* Live Treasury Mix & Profit Margin Analytics */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section className="lg:col-span-7 erp-card rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+                {language === 'ha'
+                  ? 'Tsarin Rarraba Kadarori da Kuɗaɗe'
+                  : language === 'ar'
+                  ? 'توزيع السيولة والأصول'
+                  : 'Treasury & Asset Allocation'}
+              </h3>
+              <span className="font-mono-num text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                {formatNaira(overview.totalAvailableMoney + overview.totalStockValue + overview.totalBusinessInvestments)}
+              </span>
+            </div>
+
+            <div className="mt-4 h-3 w-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800 flex">
+              {allocationSegments.map((seg) =>
+                seg.pct > 0 ? (
+                  <div
+                    key={seg.key}
+                    style={{ width: `${seg.pct}%` }}
+                    className={`${seg.color} h-full transition-all duration-300`}
+                    title={`${seg.label}: ${formatNaira(seg.amount)}`}
+                  />
+                ) : null
+              )}
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5 text-xs">
+            {allocationSegments.map((seg) => (
+              <div key={seg.key} className="flex items-center justify-between gap-2 min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className={`w-2.5 h-2.5 rounded-xs shrink-0 ${seg.swatch}`} aria-hidden="true" />
+                  <span className="text-slate-600 dark:text-slate-400 truncate">{seg.label}</span>
+                </div>
+                <span className="font-mono-num font-semibold text-slate-900 dark:text-slate-200 shrink-0">
+                  {seg.pct.toFixed(0)}%
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="lg:col-span-5 erp-card rounded-2xl p-5 flex flex-col justify-between">
+          <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+            {language === 'ha'
+              ? 'Ma’aunin Riba da Kashe-Kashe'
+              : language === 'ar'
+              ? 'ملخص هامش الربح والمصروفات'
+              : 'Profitability & Expense Ratio'}
+          </h3>
+
+          <div className="mt-4 space-y-3.5 text-xs">
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-slate-600 dark:text-slate-400">{t.kpiGrossProfit}</span>
+                <span className="font-mono-num font-bold text-slate-900 dark:text-white">
+                  {formatNaira(overview.grossProfit)}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  style={{ width: `${grossMarginPct}%` }}
+                  className="h-full bg-teal-600 rounded-full"
+                />
+              </div>
+            </div>
+
+            <div>
+              <div className="flex justify-between mb-1">
+                <span className="text-slate-600 dark:text-slate-400">{t.kpiNetProfit}</span>
+                <span className="font-mono-num font-bold text-emerald-700 dark:text-emerald-400">
+                  {formatNaira(overview.netProfit)}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                <div
+                  style={{ width: `${netMarginPct}%` }}
+                  className="h-full bg-emerald-600 rounded-full"
+                />
+              </div>
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+              <span className="text-slate-500 dark:text-slate-400">{t.kpiExpenses}</span>
+              <span className="font-mono-num font-semibold text-amber-700 dark:text-amber-400">
+                {formatNaira(overview.totalExpenses)}
+              </span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Daily Business Overview (Unified Hairline Strip — No Cards Within Cards) */}
+      <section className="erp-card rounded-2xl overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+          <h3 className="font-display text-sm font-bold text-slate-900 dark:text-white">
+            {language === 'ha'
+              ? `Taƙaitaccen Cinikin Rana (${reportDate})`
+              : language === 'ar'
+              ? `ملخص النشاط اليومي (${reportDate})`
+              : `Daily Business Overview (${reportDate})`}
+          </h3>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 divide-x divide-y divide-slate-100 dark:divide-slate-800">
           {dailyCards.map((dc) => (
-            <div key={dc.label} className="p-2.5 sm:p-3 bg-slate-50 dark:bg-slate-800/60 rounded-lg min-w-0">
-              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            <div key={dc.label} className="px-4 py-3.5 min-w-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+              <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">
                 {dc.label}
               </div>
-              <div className="mt-1 font-mono-num text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">
+              <div className="mt-1 font-mono-num text-sm font-bold text-slate-900 dark:text-white truncate">
                 {dc.value}
               </div>
             </div>
@@ -397,23 +647,26 @@ export function DashboardView({
 
       {/* Business Monitoring & Recent Transactions */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+        <section className="erp-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {language === 'ha'
                 ? 'Kulawa da Sanarwar Kasuwanci'
                 : language === 'ar'
                 ? 'مراقبة الأعمال والتنبيهات'
                 : 'Business Monitoring & Alerts'}
             </h3>
-            <span className="font-mono-num text-xs text-slate-500">{alerts.length}</span>
+            <span className="font-mono-num text-xs font-semibold text-slate-500">{alerts.length}</span>
           </div>
           {alerts.length === 0 ? (
-            <div className="p-6 text-center text-sm text-slate-500">{t.noData}</div>
+            <div className="p-8 text-center text-sm text-slate-500">{t.noData}</div>
           ) : (
             <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
               {alerts.slice(0, 12).map((a) => (
-                <div key={a.id} className="px-4 py-3 flex items-start justify-between gap-3">
+                <div
+                  key={a.id}
+                  className="px-5 py-3 flex items-start justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+                >
                   <div>
                     <div
                       className={`text-xs font-semibold ${
@@ -439,12 +692,12 @@ export function DashboardView({
           )}
         </section>
 
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="font-display text-base font-semibold text-slate-900 dark:text-white">
+        <section className="erp-card rounded-2xl overflow-hidden">
+          <div className="px-5 py-3.5 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.recentTransactions}
             </h3>
-            <span className="text-xs text-slate-500 font-mono-num">
+            <span className="text-xs text-slate-500 font-mono-num font-semibold">
               {workspace.transactions.length}
             </span>
           </div>
@@ -454,16 +707,16 @@ export function DashboardView({
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="border-b border-slate-200 dark:border-slate-800 text-xs text-slate-500 bg-slate-50 dark:bg-slate-800/60">
-                    <th className="py-2.5 px-4 font-medium">Ref</th>
-                    <th className="py-2.5 px-4 font-medium">{t.paymentChannel}</th>
-                    <th className="py-2.5 px-4 font-medium text-right">{t.currency}</th>
+                  <tr className="border-b border-slate-200/80 dark:border-slate-800 text-xs text-slate-500 bg-slate-50/80 dark:bg-slate-800/50">
+                    <th className="py-2.5 px-5 font-semibold">Ref</th>
+                    <th className="py-2.5 px-4 font-semibold">{t.paymentChannel}</th>
+                    <th className="py-2.5 px-5 font-semibold text-right">{t.currency}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
                   {workspace.transactions.slice(0, 8).map((txn) => (
-                    <tr key={txn.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="py-2.5 px-4">
+                    <tr key={txn.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="py-2.5 px-5">
                         <div className="font-mono-num text-xs font-semibold text-slate-900 dark:text-white">
                           {txn.referenceNo}
                         </div>
@@ -475,13 +728,13 @@ export function DashboardView({
                         {txn.paymentChannel} · {txn.direction}
                       </td>
                       <td
-                        className={`py-2.5 px-4 text-right font-mono-num text-xs font-semibold ${
+                        className={`py-2.5 px-5 text-right font-mono-num text-xs font-semibold ${
                           txn.direction === 'inflow'
                             ? 'text-emerald-700 dark:text-emerald-400'
                             : 'text-slate-900 dark:text-slate-200'
                         }`}
                       >
-                        {txn.direction === 'inflow' ? '+' : '-'}
+                        {txn.direction === 'inflow' ? '+' : '−'}
                         {formatNaira(txn.amount)}
                       </td>
                     </tr>

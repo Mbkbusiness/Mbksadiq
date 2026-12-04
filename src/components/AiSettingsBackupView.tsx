@@ -276,12 +276,12 @@ export function AiSettingsBackupView({
         </div>
       )}
       {msg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {msg}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 p-1.5 bg-white dark:bg-[#0f161b] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-xs">
         {[
           { id: 'ai', label: language === 'ha' ? 'AI Mai Taimakon Kasuwanci' : language === 'ar' ? 'مساعد الذكاء التجاري' : 'AI Business Assistant' },
           { id: 'notifications', label: `${language === 'ha' ? 'Sanarwa' : language === 'ar' ? 'التنبيهات' : 'Notifications'} (${notifications.length})` },
@@ -294,7 +294,7 @@ export function AiSettingsBackupView({
             onClick={() => setSubTab(tab.id as any)}
             className={`px-3 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
               subTab === tab.id
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+                ? 'bg-emerald-700 text-white shadow-sm'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
@@ -304,8 +304,8 @@ export function AiSettingsBackupView({
       </div>
 
       {subTab === 'ai' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
-          <div className="flex items-center gap-2 text-teal-700 dark:text-teal-400">
+        <section className="erp-card rounded-2xl p-5 space-y-4">
+          <div className="flex items-center gap-2 text-emerald-700 dark:text-emerald-400">
             <Sparkles className="w-5 h-5" aria-hidden="true" />
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {language === 'ha'
@@ -322,7 +322,7 @@ export function AiSettingsBackupView({
                 key={prompt}
                 type="button"
                 onClick={() => askAi(prompt)}
-                className="px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-teal-600 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
+                className="px-3 py-1.5 text-xs font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 hover:border-emerald-600 rounded-lg text-slate-700 dark:text-slate-200 cursor-pointer"
               >
                 {prompt}
               </button>
@@ -352,7 +352,7 @@ export function AiSettingsBackupView({
             <button
               type="submit"
               disabled={aiLoading || !aiQuestion.trim()}
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 disabled:opacity-50 rounded-lg cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" aria-hidden="true" />
               <span>
@@ -382,9 +382,9 @@ export function AiSettingsBackupView({
       )}
 
       {subTab === 'notifications' && (
-        <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <section className="erp-card rounded-2xl overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2">
-            <Bell className="w-4 h-4 text-teal-700 dark:text-teal-400" />
+            <Bell className="w-4 h-4 text-emerald-700 dark:text-emerald-400" />
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Notifications Center ({notifications.length})
             </h3>
@@ -419,7 +419,7 @@ export function AiSettingsBackupView({
 
       {subTab === 'backup' && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <section className="erp-card rounded-2xl p-5 space-y-4">
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               Cloud Backup & JSON Restore
             </h3>
@@ -430,7 +430,7 @@ export function AiSettingsBackupView({
               <button
                 type="button"
                 onClick={handleDownloadBackup}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>Download Full JSON Backup</span>
@@ -462,7 +462,7 @@ export function AiSettingsBackupView({
                       setRestoreCandidate(null);
                       setMsg('Workspace restored from backup snapshot.');
                     }}
-                    className="px-3 py-1.5 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded cursor-pointer"
+                    className="px-3 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer"
                   >
                     Apply Restore to Workspace
                   </button>
@@ -475,9 +475,9 @@ export function AiSettingsBackupView({
             )}
           </section>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <section className="erp-card rounded-2xl p-5 space-y-4">
             <div className="flex items-center gap-2">
-              <Smartphone className="w-5 h-5 text-teal-700 dark:text-teal-400" />
+              <Smartphone className="w-5 h-5 text-emerald-700 dark:text-emerald-400" />
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {t.installApp}
               </h3>
@@ -493,7 +493,7 @@ export function AiSettingsBackupView({
               <button
                 type="button"
                 onClick={install}
-                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+                className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 <Download className="w-4 h-4" />
                 <span>{t.installApp}</span>
@@ -515,7 +515,7 @@ export function AiSettingsBackupView({
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <form
             onSubmit={handleSaveSettings}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+            className="erp-card rounded-2xl p-5 space-y-4"
           >
             <div className="flex items-center justify-between">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
@@ -637,7 +637,7 @@ export function AiSettingsBackupView({
 
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 rounded-lg cursor-pointer"
             >
               {t.save}
             </button>
@@ -645,7 +645,7 @@ export function AiSettingsBackupView({
 
           <form
             onSubmit={handleSaveRule}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit"
+            className="erp-card rounded-2xl p-5 space-y-3 h-fit"
           >
             <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
               {t.addChargeRule}
@@ -759,7 +759,7 @@ export function AiSettingsBackupView({
             </div>
             <button
               type="submit"
-              className="px-4 py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+              className="px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
             >
               {t.addChargeRule}
             </button>

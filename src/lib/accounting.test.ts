@@ -6,6 +6,9 @@ import {
   buildSaleJournalLines,
   buildPurchaseJournalLines,
   computeClosingVariance,
+  calculateStraightLineDepreciation,
+  calculatePayrollBreakdown,
+  buildPayrollJournalLines,
 } from './accounting';
 
 test('validateJournalLines accepts balanced multi-line entry', () => {
@@ -105,4 +108,39 @@ test('computeAccountBalanceDelta handles debit-normal vs credit-normal accounts'
 test('computeClosingVariance accurately computes drawer shortage/surplus', () => {
   assert.equal(computeClosingVariance(50000, 49500), -500);
   assert.equal(computeClosingVariance(50000, 50200), 200);
+});
+
+test('calculateStraightLineDepreciation matches practical example (300,000 / 3 yrs = 100,000/yr & 8,333.33/mo)', () => {
+  const res = calculateStraightLineDepreciation(300000, 0, 3);
+  assert.equal(res.annualDepreciation, 100000);
+  assert.equal(res.monthlyDepreciation, 8333.33);
+});
+
+test('calculatePayrollBreakdown & buildPayrollJournalLines match Pension 8%/10% & PAYE 5,000 example', () => {
+  const brk = calculatePayrollBreakdown({
+    grossSalary: 100000,
+    employeePensionRate: 8,
+    employerPensionRate: 10,
+    payeAmountOverride: 5000,
+  });
+  assert.equal(brk.employeePension, 8000);
+  assert.equal(brk.employerPension, 10000);
+  assert.equal(brk.totalPension, 18000);
+  assert.equal(brk.payeAmount, 5000);
+  assert.equal(brk.netSalary, 87000);
+  assert.equal(brk.totalEmployerCost, 110000); // Gross + Employer Pension (never extra PAYE expense)
+
+  const lines = buildPayrollJournalLines({
+    payrollExpenseAccountId: 'acc-5400',
+    paymentAccountId: 'acc-1020',
+    payePayableAccountId: 'acc-2110',
+    pensionPayableAccountId: 'acc-2120',
+    staffName: 'Sadiq',
+    payPeriod: '2026-12',
+    breakdown: brk,
+  });
+  const check = validateJournalLines(lines);
+  assert.equal(check.valid, true);
+  assert.equal(check.totalDebit, 110000);
+  assert.equal(check.totalCredit, 110000);
 });

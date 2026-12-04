@@ -160,18 +160,18 @@ export function PartnersDebtsView({
         </div>
       )}
       {msg && (
-        <div className="p-3 text-xs font-medium text-teal-800 dark:text-teal-200 bg-teal-50 dark:bg-teal-950/40 border border-teal-200 dark:border-teal-800 rounded-lg">
+        <div className="p-3 text-xs font-medium text-emerald-800 dark:text-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 rounded-lg">
           {msg}
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg w-fit">
+      <div className="flex flex-wrap gap-1 p-1.5 bg-white dark:bg-[#0f161b] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-fit shadow-xs">
         <button
           type="button"
           onClick={() => setSubTab('customers')}
           className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
             subTab === 'customers'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
@@ -186,7 +186,7 @@ export function PartnersDebtsView({
           onClick={() => setSubTab('suppliers')}
           className={`px-3.5 py-1.5 text-xs font-semibold rounded-md cursor-pointer ${
             subTab === 'suppliers'
-              ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm'
+              ? 'bg-emerald-700 text-white shadow-sm'
               : 'text-slate-600 dark:text-slate-300'
           }`}
         >
@@ -203,7 +203,7 @@ export function PartnersDebtsView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form
               onSubmit={handleAddCustomer}
-              className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit"
+              className="lg:col-span-4 erp-card rounded-2xl p-5 space-y-3 h-fit"
             >
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {language === 'ha'
@@ -260,13 +260,13 @@ export function PartnersDebtsView({
               </div>
               <button
                 type="submit"
-                className="w-full py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg cursor-pointer"
+                className="w-full py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 {t.save}
               </button>
             </form>
 
-            <section className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="lg:col-span-8 erp-card rounded-2xl overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                   {t.receivablesTitle}
@@ -333,7 +333,7 @@ export function PartnersDebtsView({
                                   <button
                                     type="button"
                                     onClick={() => handleCollect(rec.id, due)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded cursor-pointer whitespace-nowrap"
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer whitespace-nowrap"
                                   >
                                     {t.collectPayment}
                                   </button>
@@ -354,7 +354,7 @@ export function PartnersDebtsView({
             </section>
           </div>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {language === 'ha'
@@ -405,7 +405,7 @@ export function PartnersDebtsView({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <form
               onSubmit={handleAddSupplier}
-              className="lg:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 h-fit"
+              className="lg:col-span-4 erp-card rounded-2xl p-5 space-y-3 h-fit"
             >
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {language === 'ha'
@@ -450,13 +450,13 @@ export function PartnersDebtsView({
               </div>
               <button
                 type="submit"
-                className="w-full py-2 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded-lg cursor-pointer"
+                className="w-full py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg cursor-pointer"
               >
                 {t.save}
               </button>
             </form>
 
-            <section className="lg:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <section className="lg:col-span-8 erp-card rounded-2xl overflow-hidden">
               <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                   {t.payablesTitle}
@@ -522,7 +522,7 @@ export function PartnersDebtsView({
                                   <button
                                     type="button"
                                     onClick={() => handlePaySupplier(pay.id, due)}
-                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-slate-900 dark:bg-teal-700 rounded cursor-pointer whitespace-nowrap"
+                                    className="px-2.5 py-1 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded cursor-pointer whitespace-nowrap"
                                   >
                                     {t.paySupplier}
                                   </button>
@@ -543,7 +543,7 @@ export function PartnersDebtsView({
             </section>
           </div>
 
-          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <section className="erp-card rounded-2xl overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800">
               <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">
                 {language === 'ha'
