@@ -1,0 +1,6 @@
+{
+  "name": "MBKSADIQ BUSINESS PRO",
+  "description": "MBKSADIQ BUSINESS PRO enterprise multi-branch ERP, POS, inventory, dynamic bank charges, double-entry accounting, and AI assistant in Hausa, English, and Arabic.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
